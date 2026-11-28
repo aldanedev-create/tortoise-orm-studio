@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tortoise ORM Studio</title>
+<link rel="stylesheet" href="static/app.css">
+<script src="static/app.js" defer></script>
+<script src="static/alpine.min.js" defer></script>
+</head>
+<body x-data="studio">
+  <aside>
+    <template x-for="m in models" :key="m.key">
+      <button x-text="m.key" @click="pick(m.key)" :class="sideClass(m.key)"></button>
+    </template>
+  </aside>
+  <main>
+    <p class="warn" x-show="hasError" x-text="error"></p>
+    <section x-show="isList">
+      <div class="bar">
+        <input placeholder="search (Enter)" x-model="search" @keydown.enter="doSearch">
+        <span class="mut" x-text="countLabel"></span>
+        <button x-show="canWrite" @click="newRow">New</button>
+      </div>
+      <table>
+        <thead><tr>
+          <template x-for="c in cols" :key="c">
+            <th x-text="head(c)" @click="sortBy(c)"></th>
+          </template>
+        </tr></thead>
+        <tbody>
+          <template x-for="row in rows" :key="row._pk">
+            <tr class="row" @click="openRow(row)">
+              <template x-for="c in cols" :key="c">
+                <td x-text="cell(row, c)"></td>
+              </template>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <div class="bar">
+        <button @click="prev" :disabled="atFirst">Prev</button>
+        <span x-text="pageLabel"></span>
+        <button @click="next" :disabled="atLast">Next</button>
+      </div>
+    </section>
+    <section x-show="isDetail">
+      <div class="bar">
+        <button @click="back">Back</button>
+        <button x-show="canWrite" @click="save">Save</button>
+        <button x-show="canDelete" @click="remove">Delete</button>
+      </div>
+      <textarea x-model="json" :readonly="readOnly"></textarea>
+      <div class="bar">
+        <template x-for="r in relations" :key="r.name">
+          <button x-text="relLabel(r)" @click="showRel(r)"></button>
+        </template>
+      </div>
+      <div x-show="hasRel">
+        <table>
+          <template x-for="it in relRows" :key="it._pk">
+            <tr class="row" @click="openRelated(it)">
+              <template x-for="c in relCols" :key="c">
+                <td x-text="cell(it, c)"></td>
+              </template>
+            </tr>
+          </template>
+        </table>
+        <div class="bar" x-show="canM2m">
+          <input placeholder="ids, comma separated" x-model="m2mIds">
+          <button @click="m2mAdd">Add</button>
+          <button @click="m2mRemove">Remove</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,63 @@
+﻿[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tortoise-orm-studio"
+dynamic = ["version"]
+description = "A browser-based data viewer/editor for Tortoise ORM, with adapters for any framework."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Aldan", email = "you@example.com" }]
+keywords = [
+    "tortoise-orm", "orm", "database", "admin", "studio", "prisma-studio",
+    "fastapi", "starlette", "aiohttp", "sanic", "quart", "litestar",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Framework :: AsyncIO",
+    "Framework :: FastAPI",
+    "Topic :: Database",
+    "Topic :: Software Development :: User Interfaces",
+]
+dependencies = ["tortoise-orm>=0.21,<1.0"]
+
+[project.urls]
+Homepage = "https://github.com/YOUR-USER/tortoise-orm-studio"
+Source   = "https://github.com/YOUR-USER/tortoise-orm-studio"
+Issues   = "https://github.com/YOUR-USER/tortoise-orm-studio/issues"
+Changelog = "https://github.com/YOUR-USER/tortoise-orm-studio/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+cli       = ["uvicorn>=0.23"]
+fastapi   = ["fastapi>=0.100"]
+starlette = ["starlette>=0.30"]
+litestar  = ["litestar>=2.0"]
+aiohttp   = ["aiohttp>=3.9"]
+sanic     = ["sanic>=23.3"]
+quart     = ["quart>=0.19"]
+dev       = ["pytest", "pytest-asyncio", "pytest-cov", "httpx", "aiosqlite"]
+
+[project.scripts]
+tortoise-orm-studio = "tortoise_orm_studio.cli:main"
+
+[tool.hatch.version]
+path = "src/tortoise_orm_studio/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tortoise_orm_studio"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

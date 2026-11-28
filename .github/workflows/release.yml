@@ -1,0 +1,27 @@
+﻿name: release
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Verify tag matches package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(python -c "import re; print(re.search(r'__version__ = \"([^\"]+)\"', open('src/tortoise_orm_studio/__init__.py').read()).group(1))")
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag v$tag does not match __version__ $version in src/tortoise_orm_studio/__init__.py"
+            exit 1
+          fi
+          echo "Version OK: $version"
+      - run: pip install build twine
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1
