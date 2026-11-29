@@ -1,9 +1,27 @@
-// Alpine CSP build: expressions in index.html only reference properties/methods defined here.
+﻿// @ts-check
+/**
+ * Alpine component for tortoise-orm-studio.
+ * CSP-safe: no eval, no inline handlers, all logic lives here.
+ *
+ * Types (Field, ModelDesc, Schema, WidgetsAPI) come from _types.d.ts.
+ * Depends on window.StudioWidgets (loaded via static/widgets.js).
+ */
+
 document.addEventListener("alpine:init", () => {
   const base = location.pathname.replace(/\/?$/, "/");
   const enc = encodeURIComponent;
 
+  /** @type {any} */
+  const Alpine = /** @type {any} */ (window).Alpine;
+
+  /**
+   * @param {string} path
+   * @param {string} [method]
+   * @param {any}    [body]
+   * @returns {Promise<any>}
+   */
   async function api(path, method, body) {
+    /** @type {Record<string, string>} */
     const headers = { "x-requested-with": "studio" };
     if (body !== undefined) headers["content-type"] = "application/json";
     const res = await fetch(base + "api/" + path, {
@@ -16,12 +34,34 @@ document.addEventListener("alpine:init", () => {
   }
 
   Alpine.data("studio", () => ({
-    schema: null, models: [], current: "", view: "list", error: "",
-    rows: [], total: 0, page: 1, limit: 25, sort: "", search: "", cols: [],
-    pk: null, json: "", relations: [], relRows: [], relCols: [], relModel: "", relName: "",
-    relType: "", hasRel: false, m2mIds: "",
+    /** @type {Schema|null} */
+    schema: null,
+    /** @type {ModelDesc[]} */
+    models: [],
+    current: "", view: "list", error: "",
+    /** @type {any[]} */
+    rows: [],
+    total: 0, page: 1, limit: 25, sort: "", search: "",
+    /** @type {string[]} */
+    cols: [],
+    pk: /** @type {string|number|null} */ (null),
+    json: "",
+    /** @type {Relation[]} */
+    relations: [],
+    /** @type {any[]} */
+    relRows: [],
+    /** @type {string[]} */
+    relCols: [],
+    relModel: "", relName: "", relType: "", hasRel: false, m2mIds: "",
 
-    // ---- derived values (the CSP build prefers getters over inline expressions)
+    // form-mode state (v0.2.0)
+    formMode: "widgets",
+    /** @type {Record<string, any>} */
+    formValues: {},
+    /** @type {Field[]} */
+    formFields: [],
+
+    // ---- derived values
     get isList() { return this.view === "list"; },
     get isDetail() { return this.view === "detail"; },
     get hasError() { return this.error !== ""; },
@@ -34,67 +74,187 @@ document.addEventListener("alpine:init", () => {
     get pages() { return Math.max(1, Math.ceil(this.total / this.limit)); },
     get pageLabel() { return this.page + " / " + this.pages; },
     get countLabel() { return this.total + " rows"; },
+    get showWidgets() { return this.formMode === "widgets"; },
+    get showJson() { return this.formMode === "json"; },
+    get formModeLabel() { return this.formMode === "widgets" ? "JSON view" : "Form view"; },
 
-    // ---- helpers used by the template
+    // ---- helpers
+    /** @param {string} key */
     sideClass(key) { return key === this.current ? "on" : ""; },
-    head(c) { return c + (this.sort === c ? " (asc)" : this.sort === "-" + c ? " (desc)" : ""); },
-    cell(row, c) { const v = row[c]; return v === null ? "NULL" : typeof v === "object" ? JSON.stringify(v) : String(v); },
+    /** @param {string} c */
+    head(c) {
+      return c + (this.sort === c ? " (asc)" : this.sort === "-" + c ? " (desc)" : "");
+    },
+    /**
+     * @param {any} row
+     * @param {string} c
+     */
+    cell(row, c) {
+      const v = row[c];
+      return v === null ? "NULL" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    },
+    /** @param {Relation} r */
     relLabel(r) { return r.name + " (" + r.type + ")"; },
-    model(key) { return this.models.find(m => m.key === key); },
+    /** @param {string} key */
+    model(key) {
+      return this.models.find(/** @param {ModelDesc} m */ (m) => m.key === key);
+    },
+
+    // ---- widgets
+    renderWidgets() {
+      const root = /** @type {any} */ (this).$refs.form;
+      if (!root) return;
+      root.innerHTML = "";
+      const SW = /** @type {WidgetsAPI} */ (/** @type {any} */ (window).StudioWidgets);
+      if (!SW) return;
+      for (const f of this.formFields) {
+        const field = { ...f, readonly: f.readonly || this.readOnly };
+        const widget = SW.renderField(
+          field,
+          this.formValues[f.name],
+          (name, val) => this.updateField(name, val),
+        );
+        root.appendChild(widget);
+      }
+    },
+    /**
+     * @param {string} name
+     * @param {any} value
+     */
+    updateField(name, value) {
+      this.formValues[name] = value;
+      this.json = JSON.stringify(this.formValues, null, 2);
+    },
+    setFormFields() {
+      const m = this.model(this.current);
+      if (!m) return;
+      this.formFields = this.pk === null
+        ? m.fields.filter(/** @param {Field} f */ (f) => !f.readonly)
+        : m.fields;
+    },
+    toggleFormMode() {
+      if (this.formMode === "widgets") {
+        this.json = JSON.stringify(this.formValues, null, 2);
+        this.formMode = "json";
+      } else {
+        try {
+          this.formValues = JSON.parse(this.json);
+          this.formMode = "widgets";
+          this.renderWidgets();
+        } catch (e) {
+          this.error = "Invalid JSON: " + (e instanceof Error ? e.message : String(e));
+        }
+      }
+    },
 
     // ---- actions
     async init() {
       try {
         this.schema = await api("schema");
-        this.models = this.schema.models;
+        this.models = this.schema ? this.schema.models : [];
         if (this.models.length) await this.pick(this.models[0].key);
-      } catch (e) { this.error = e.message; }
+      } catch (e) {
+        this.error = e instanceof Error ? e.message : String(e);
+      }
     },
+    /** @param {() => Promise<void>|void} fn */
     async guard(fn) {
-      try { this.error = ""; await fn(); } catch (e) { this.error = e.message; }
+      try { this.error = ""; await fn(); }
+      catch (e) { this.error = e instanceof Error ? e.message : String(e); }
     },
-    async pick(key) { this.current = key; this.page = 1; this.search = ""; this.sort = ""; this.view = "list"; await this.load(); },
+    /** @param {string} key */
+    async pick(key) {
+      this.current = key; this.page = 1; this.search = ""; this.sort = "";
+      this.view = "list"; await this.load();
+    },
     async load() {
       await this.guard(async () => {
         const m = this.model(this.current);
-        const qs = new URLSearchParams({ page: this.page, limit: this.limit });
+        if (!m) return;
+        const qs = new URLSearchParams({
+          page: String(this.page),
+          limit: String(this.limit),
+        });
         if (this.sort) qs.set("sort", this.sort);
         if (this.search) qs.set("search", this.search);
         const d = await api("models/" + this.current + "?" + qs.toString());
-        this.cols = m.list_display; this.rows = d.items; this.total = d.total; this.limit = d.limit;
+        this.cols = m.list_display; this.rows = d.items;
+        this.total = d.total; this.limit = d.limit;
       });
     },
     doSearch() { this.page = 1; return this.load(); },
+    /** @param {string} c */
     sortBy(c) { this.sort = this.sort === c ? "-" + c : c; return this.load(); },
     prev() { this.page -= 1; return this.load(); },
     next() { this.page += 1; return this.load(); },
     back() { this.view = "list"; this.hasRel = false; return this.load(); },
+
     newRow() {
       const m = this.model(this.current);
+      if (!m) return;
+      /** @type {Record<string, any>} */
       const blank = {};
       for (const f of m.fields) if (!f.readonly) blank[f.name] = null;
-      this.pk = null; this.json = JSON.stringify(blank, null, 2); this.resetRel(m); this.view = "detail";
+      this.pk = null;
+      this.formValues = blank;
+      this.json = JSON.stringify(blank, null, 2);
+      this.formMode = "widgets";
+      this.resetRel(m);
+      this.view = "detail";
+      this.setFormFields();
+      /** @type {any} */ (this).$nextTick(() => this.renderWidgets());
     },
+
+    /** @param {any} row */
     async openRow(row) {
       await this.guard(async () => {
         const rec = await api("models/" + this.current + "/" + enc(row._pk));
-        this.pk = row._pk; this.json = JSON.stringify(rec, null, 2);
-        this.resetRel(this.model(this.current)); this.view = "detail";
+        this.pk = row._pk;
+        this.formValues = rec;
+        this.json = JSON.stringify(rec, null, 2);
+        this.formMode = "widgets";
+        const m = this.model(this.current);
+        if (m) this.resetRel(m);
+        this.view = "detail";
+        this.setFormFields();
+        /** @type {any} */ (this).$nextTick(() => this.renderWidgets());
       });
     },
-    resetRel(m) { this.relations = m.relations; this.hasRel = false; this.relRows = []; this.relType = ""; this.m2mIds = ""; },
+
+    /** @param {ModelDesc} m */
+    resetRel(m) {
+      this.relations = m.relations; this.hasRel = false;
+      this.relRows = []; this.relType = ""; this.m2mIds = "";
+    },
+
     payload() {
-      const m = this.model(this.current), obj = JSON.parse(this.json), out = {};
-      for (const f of m.fields) if (!f.readonly && !(this.pk !== null && f.pk) && f.name in obj) out[f.name] = obj[f.name];
+      const m = this.model(this.current);
+      if (!m) return {};
+      /** @type {Record<string, any>} */
+      const out = {};
+      for (const f of m.fields) {
+        if (f.readonly) continue;
+        if (this.pk !== null && f.pk) continue;
+        if (f.name in this.formValues) out[f.name] = this.formValues[f.name];
+      }
       return out;
     },
+
     save() {
       return this.guard(async () => {
+        if (this.formMode === "json") {
+          try { this.formValues = JSON.parse(this.json); }
+          catch (e) {
+            this.error = "Invalid JSON: " + (e instanceof Error ? e.message : String(e));
+            return;
+          }
+        }
         if (this.pk === null) await api("models/" + this.current, "POST", this.payload());
         else await api("models/" + this.current + "/" + enc(this.pk), "PATCH", this.payload());
         this.view = "list"; await this.load();
       });
     },
+
     remove() {
       return this.guard(async () => {
         if (!confirm("Delete this row?")) return;
@@ -102,19 +262,25 @@ document.addEventListener("alpine:init", () => {
         this.view = "list"; await this.load();
       });
     },
+
+    /** @param {Relation} r */
     showRel(r) {
       return this.guard(async () => {
         const d = await api("models/" + this.current + "/" + enc(this.pk) + "/" + r.name);
         this.relName = r.name; this.relType = r.type; this.relModel = r.model;
-        this.relCols = this.model(r.model).list_display; this.relRows = d.items; this.hasRel = true;
+        const rm = this.model(r.model);
+        this.relCols = rm ? rm.list_display : [];
+        this.relRows = d.items; this.hasRel = true;
       });
     },
+    /** @param {any} it */
     openRelated(it) { this.current = this.relModel; return this.openRow(it); },
+    /** @param {string} verb */
     m2mCall(verb) {
       return this.guard(async () => {
-        const ids = this.m2mIds.split(",").map(s => s.trim()).filter(Boolean);
+        const ids = this.m2mIds.split(",").map(/** @param {string} s */ (s) => s.trim()).filter(Boolean);
         await api("models/" + this.current + "/" + enc(this.pk) + "/" + this.relName, verb, { ids });
-        await this.showRel({ name: this.relName, type: this.relType, model: this.relModel });
+        await this.showRel({ name: this.relName, type: /** @type {any} */ (this.relType), model: this.relModel });
       });
     },
     m2mAdd() { return this.m2mCall("POST"); },

@@ -1,10 +1,11 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tortoise ORM Studio</title>
 <link rel="stylesheet" href="static/app.css">
+<script src="static/widgets.js" defer></script>
 <script src="static/app.js" defer></script>
 <script src="static/alpine.min.js" defer></script>
 </head>
@@ -49,8 +50,10 @@
         <button @click="back">Back</button>
         <button x-show="canWrite" @click="save">Save</button>
         <button x-show="canDelete" @click="remove">Delete</button>
+        <button @click="toggleFormMode" x-text="formModeLabel"></button>
       </div>
-      <textarea x-model="json" :readonly="readOnly"></textarea>
+      <div x-show="showWidgets" x-ref="form" class="form"></div>
+      <textarea x-show="showJson" x-model="json" :readonly="readOnly"></textarea>
       <div class="bar">
         <template x-for="r in relations" :key="r.name">
           <button x-text="relLabel(r)" @click="showRel(r)"></button>

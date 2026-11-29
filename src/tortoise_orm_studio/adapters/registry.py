@@ -15,6 +15,7 @@ _BUILTIN = {
     "aiohttp": "tortoise_orm_studio.adapters.aiohttp_adapter:install",
     "sanic": "tortoise_orm_studio.adapters.sanic_adapter:install",
     "quart": "tortoise_orm_studio.adapters.quart_adapter:install",
+    "django": "tortoise_orm_studio.adapters.django_adapter:install",
 }
 
 

@@ -1,0 +1,13 @@
+﻿{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "checkJs": true,
+    "allowJs": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true
+  },
+  "include": ["src/tortoise_orm_studio/static/**/*"],
+  "exclude": ["src/tortoise_orm_studio/static/alpine.min.js"]
+}

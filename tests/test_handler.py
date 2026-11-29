@@ -255,3 +255,8 @@ class TestHeaders:
         r = await handler_ro.handle(make(path="/api/nothing"))
         assert r.headers.get("x-content-type-options") == "nosniff"
         assert r.headers.get("content-security-policy")
+
+    async def test_widgets_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/widgets.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]

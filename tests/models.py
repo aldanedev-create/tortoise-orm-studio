@@ -31,6 +31,7 @@ class Book(models.Model):
     title     = fields.CharField(max_length=200)
     author    = fields.ForeignKeyField("models.Author", related_name="books")
     price     = fields.DecimalField(max_digits=10, decimal_places=2, null=True)
+    rating    = fields.FloatField(null=True)
     published = fields.DateField(null=True)
     tags      = fields.ManyToManyField("models.Tag", related_name="books")
 

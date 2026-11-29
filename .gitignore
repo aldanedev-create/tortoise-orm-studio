@@ -2,3 +2,6 @@ __pycache__/
 *.egg-info/
 dist/
 .venv/
+
+# dev server database
+.smoke.sqlite3

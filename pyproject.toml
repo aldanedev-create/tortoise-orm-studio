@@ -1,4 +1,4 @@
-﻿[build-system]
+[build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
@@ -46,6 +46,7 @@ litestar  = ["litestar>=2.0"]
 aiohttp   = ["aiohttp>=3.9"]
 sanic     = ["sanic>=23.3"]
 quart     = ["quart>=0.19"]
+django    = ["django>=4.1"]
 dev       = ["pytest", "pytest-asyncio", "pytest-cov", "httpx", "aiosqlite"]
 
 [project.scripts]
@@ -61,3 +62,4 @@ packages = ["src/tortoise_orm_studio"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning:tortoise.*"]
