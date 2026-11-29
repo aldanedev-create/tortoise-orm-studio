@@ -260,3 +260,8 @@ class TestHeaders:
         r = await handler_ro.handle(make(path="/static/widgets.js"))
         assert r.status == 200
         assert "javascript" in r.headers["content-type"]
+
+    async def test_filters_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/filters.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]

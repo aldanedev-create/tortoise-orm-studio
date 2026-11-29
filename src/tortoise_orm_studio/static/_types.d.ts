@@ -46,3 +46,20 @@ type WidgetsAPI = {
   renderField: (field: Field, value: unknown, onChange: (name: string, value: unknown) => void) => HTMLElement;
   validate: (field: Field, value: unknown) => string | null;
 };
+
+type FilterPredicate = {
+  field: string;
+  op: string;
+  value: unknown;
+};
+
+type FiltersAPI = {
+  opsForField: (field: Field) => string[];
+  normalizeValue: (field: Field, op: string, raw: unknown) => unknown;
+  label: (f: FilterPredicate) => string;
+  validate: (field: Field, op: string, raw: unknown) => string | null;
+  TEXT_KINDS: Set<string>;
+  UNFILTERABLE: Set<string>;
+  BASE_OPS: string[];
+  TEXT_OPS: string[];
+};

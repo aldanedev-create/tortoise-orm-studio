@@ -3,8 +3,8 @@
  * Alpine component for tortoise-orm-studio.
  * CSP-safe: no eval, no inline handlers, all logic lives here.
  *
- * Types (Field, ModelDesc, Schema, WidgetsAPI) come from _types.d.ts.
- * Depends on window.StudioWidgets (loaded via static/widgets.js).
+ * Types (Field, ModelDesc, Schema, WidgetsAPI, FilterPredicate, FiltersAPI)
+ * come from _types.d.ts. Runtime globals: window.StudioWidgets, window.StudioFilters.
  */
 
 document.addEventListener("alpine:init", () => {
@@ -44,6 +44,10 @@ document.addEventListener("alpine:init", () => {
     total: 0, page: 1, limit: 25, sort: "", search: "",
     /** @type {string[]} */
     cols: [],
+    /** @type {string[]} */
+    allCols: [],
+    /** @type {Record<string, boolean>} */
+    hiddenCols: {},
     pk: /** @type {string|number|null} */ (null),
     json: "",
     /** @type {Relation[]} */
@@ -61,6 +65,12 @@ document.addEventListener("alpine:init", () => {
     /** @type {Field[]} */
     formFields: [],
 
+    // filter-builder state (v0.2.1)
+    /** @type {FilterPredicate[]} */
+    filters: [],
+    draftField: "", draftOp: "eq", draftValue: "", draftError: "",
+    showAddFilter: false,
+
     // ---- derived values
     get isList() { return this.view === "list"; },
     get isDetail() { return this.view === "detail"; },
@@ -77,6 +87,24 @@ document.addEventListener("alpine:init", () => {
     get showWidgets() { return this.formMode === "widgets"; },
     get showJson() { return this.formMode === "json"; },
     get formModeLabel() { return this.formMode === "widgets" ? "JSON view" : "Form view"; },
+    get hasFilters() { return this.filters.length > 0; },
+
+    get filterFields() {
+      const m = this.model(this.current);
+      return m ? m.fields : [];
+    },
+    get draftFieldObj() {
+      return this.filterFields.find(function (f) { return f.name === this.draftField; }, this) || null;
+    },
+    get draftOps() {
+      const f = this.draftFieldObj;
+      if (!f) return [];
+      const SF = /** @type {FiltersAPI} */ (/** @type {any} */ (window).StudioFilters);
+      return SF ? SF.opsForField(f) : [];
+    },
+    get draftNeedsValue() {
+      return this.draftOp !== "isnull";
+    },
 
     // ---- helpers
     /** @param {string} key */
@@ -147,6 +175,79 @@ document.addEventListener("alpine:init", () => {
       }
     },
 
+    // ---- column chooser
+    /** @param {string} c */
+    isHidden(c) { return !!this.hiddenCols[c]; },
+    /** @param {string} c */
+    toggleCol(c) {
+      if (this.hiddenCols[c]) delete this.hiddenCols[c];
+      else this.hiddenCols[c] = true;
+      this.cols = this.allCols.filter((x) => !this.hiddenCols[x]);
+    },
+    resetCols() {
+      const m = this.model(this.current);
+      if (!m) return;
+      this.allCols = m.list_display.slice();
+      this.hiddenCols = {};
+      this.cols = m.list_display.slice();
+    },
+
+    // ---- filter builder
+    toggleAddFilter() {
+      this.showAddFilter = !this.showAddFilter;
+      if (this.showAddFilter) {
+        this.draftError = "";
+        if (!this.draftField && this.filterFields.length) {
+          this.draftField = this.filterFields[0].name;
+          const ops = this.draftOps;
+          this.draftOp = ops.length ? ops[0] : "eq";
+          this.draftValue = "";
+        }
+      }
+    },
+    onDraftFieldChange() {
+      const ops = this.draftOps;
+      if (ops.indexOf(this.draftOp) === -1) this.draftOp = ops[0] || "eq";
+      this.draftValue = "";
+      this.draftError = "";
+    },
+    addFilter() {
+      const f = this.draftFieldObj;
+      if (!f) { this.draftError = "Pick a field"; return; }
+      const SF = /** @type {FiltersAPI} */ (/** @type {any} */ (window).StudioFilters);
+      if (!SF) { this.draftError = "filters.js not loaded"; return; }
+      const err = SF.validate(f, this.draftOp, this.draftValue);
+      if (err) { this.draftError = err; return; }
+      /** @type {FilterPredicate} */
+      const pred = {
+        field: f.name,
+        op: this.draftOp,
+        value: SF.normalizeValue(f, this.draftOp, this.draftValue),
+      };
+      this.filters.push(pred);
+      this.showAddFilter = false;
+      this.draftValue = "";
+      this.draftError = "";
+      this.page = 1;
+      return this.load();
+    },
+    /** @param {number} i */
+    removeFilter(i) {
+      this.filters.splice(i, 1);
+      this.page = 1;
+      return this.load();
+    },
+    clearFilters() {
+      this.filters = [];
+      this.page = 1;
+      return this.load();
+    },
+    /** @param {FilterPredicate} f */
+    chipLabel(f) {
+      const SF = /** @type {FiltersAPI} */ (/** @type {any} */ (window).StudioFilters);
+      return SF ? SF.label(f) : f.field + " " + f.op;
+    },
+
     // ---- actions
     async init() {
       try {
@@ -165,7 +266,10 @@ document.addEventListener("alpine:init", () => {
     /** @param {string} key */
     async pick(key) {
       this.current = key; this.page = 1; this.search = ""; this.sort = "";
-      this.view = "list"; await this.load();
+      this.filters = [];
+      this.view = "list";
+      this.resetCols();
+      await this.load();
     },
     async load() {
       await this.guard(async () => {
@@ -177,9 +281,11 @@ document.addEventListener("alpine:init", () => {
         });
         if (this.sort) qs.set("sort", this.sort);
         if (this.search) qs.set("search", this.search);
+        if (this.filters.length) qs.set("filter", JSON.stringify(this.filters));
         const d = await api("models/" + this.current + "?" + qs.toString());
-        this.cols = m.list_display; this.rows = d.items;
-        this.total = d.total; this.limit = d.limit;
+        this.rows = d.items;
+        this.total = d.total;
+        this.limit = d.limit;
       });
     },
     doSearch() { this.page = 1; return this.load(); },

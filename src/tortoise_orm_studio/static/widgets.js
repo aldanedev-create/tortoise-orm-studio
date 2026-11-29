@@ -35,12 +35,11 @@
   }
 
   /**
-   * @param {string} name
+   * @param {HTMLElement|null} errEl
    * @param {string|null} message
    */
-  function setError(name, message) {
-    const el = document.getElementById("f_" + name + "_err");
-    if (el) el.textContent = message || "";
+  function setError(errEl, message) {
+    if (errEl) errEl.textContent = message || "";
   }
 
   /**
@@ -106,15 +105,16 @@
    * @param {Field} field
    * @param {unknown} value
    * @param {(name: string, value: unknown) => void} onChange
+   * @param {HTMLElement|null} errEl
    * @returns {HTMLElement}
    */
-  function buildInput(field, value, onChange) {
+  function buildInput(field, value, onChange, errEl) {
     const id = "f_" + field.name;
 
     /** @param {unknown} next */
     function fire(next) {
       const err = validate(field, next);
-      setError(field.name, err);
+      setError(errEl, err);
       if (!err) onChange(field.name, next);
     }
 
@@ -246,7 +246,7 @@
             const s = e.target.value;
             if (s.trim() === "") return fire(field.null ? null : {});
             try { fire(JSON.parse(s)); }
-            catch { setError(field.name, "Invalid JSON"); }
+            catch { setError(errEl, "Invalid JSON"); }
           },
         });
 
@@ -287,8 +287,8 @@
     const label = create("label", { htmlFor: "f_" + field.name, class: "widget-label" }, [
       field.name + (field.null ? " (nullable)" : ""),
     ]);
-    const input = buildInput(field, value, onChange);
     const err = create("span", { class: "widget-error", id: "f_" + field.name + "_err" });
+    const input = buildInput(field, value, onChange, err);
     return create("div", { class: "widget" + (field.readonly ? " readonly" : "") }, [
       label, input, err,
     ]);

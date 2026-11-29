@@ -13,3 +13,15 @@ Standalone: `pip install "tortoise-orm-studio[cli]"` then
 `tortoise-orm-studio --config settings.TORTOISE_ORM [--write]`.
 
 Safe defaults: read-only, localhost-only, CSRF header on writes, whitelisted filters, CSV-injection guard.
+
+## Browser extensions and the console
+
+The UI runs under a strict Content-Security-Policy (`script-src 'self'`).
+If a browser extension (password manager, form filler, accessibility tool,
+Grammarly, etc.) tries to inject inline handlers into the page, Chrome
+logs a CSP violation naming ``contentscript.js``, ``content.js``,
+``inject.js``, or a ``chrome-extension://`` URL. That is the CSP correctly
+refusing third-party code — not a bug in tortoise-orm-studio.
+
+To verify, open the page in an incognito window (extensions disabled).
+The messages disappear.

@@ -6,6 +6,7 @@
 <title>Tortoise ORM Studio</title>
 <link rel="stylesheet" href="static/app.css">
 <script src="static/widgets.js" defer></script>
+<script src="static/filters.js" defer></script>
 <script src="static/app.js" defer></script>
 <script src="static/alpine.min.js" defer></script>
 </head>
@@ -23,6 +24,50 @@
         <span class="mut" x-text="countLabel"></span>
         <button x-show="canWrite" @click="newRow">New</button>
       </div>
+
+      <!-- filter builder (v0.2.1) -->
+      <div class="filters-bar">
+        <template x-for="(f, i) in filters" :key="i">
+          <span class="chip">
+            <span x-text="chipLabel(f)"></span>
+            <button type="button" @click="removeFilter(i)" aria-label="Remove filter">×</button>
+          </span>
+        </template>
+        <button type="button" @click="toggleAddFilter"
+                x-text="showAddFilter ? 'Cancel' : '+ Filter'"></button>
+        <button type="button" x-show="hasFilters" @click="clearFilters">Clear</button>
+      </div>
+
+      <div class="add-filter" x-show="showAddFilter">
+        <select x-model="draftField" @change="onDraftFieldChange">
+          <template x-for="f in filterFields" :key="f.name">
+            <option :value="f.name" x-text="f.name"></option>
+          </template>
+        </select>
+        <select x-model="draftOp">
+          <template x-for="op in draftOps" :key="op">
+            <option :value="op" x-text="op"></option>
+          </template>
+        </select>
+        <input x-show="draftNeedsValue" x-model="draftValue"
+               placeholder="value" @keydown.enter="addFilter">
+        <button type="button" @click="addFilter">Add</button>
+        <span class="widget-error" x-text="draftError"></span>
+      </div>
+
+      <!-- column chooser (v0.2.1) -->
+      <details class="colchooser">
+        <summary>Columns</summary>
+        <div class="colchooser-list">
+          <template x-for="c in allCols" :key="c">
+            <label>
+              <input type="checkbox" :checked="!isHidden(c)" @change="toggleCol(c)">
+              <span x-text="c"></span>
+            </label>
+          </template>
+        </div>
+      </details>
+
       <table>
         <thead><tr>
           <template x-for="c in cols" :key="c">
