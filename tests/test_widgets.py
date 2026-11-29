@@ -1,4 +1,4 @@
-﻿"""Schema contract the typed widgets depend on. Protects the JSON shape that
+"""Schema contract the typed widgets depend on. Protects the JSON shape that
 static/widgets.js will consume — runs today, before widgets.js exists."""
 from __future__ import annotations
 import pytest
@@ -10,6 +10,7 @@ from tortoise_orm_studio.core.config import StudioConfig
 ALL_KINDS = {
     "bool", "int", "float", "decimal", "string", "text", "enum",
     "date", "time", "datetime", "json", "binary", "uuid",
+    "fk", "o2o",
 }
 
 

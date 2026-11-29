@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 from enum import Enum
 from tortoise import fields, models
 
@@ -30,6 +30,7 @@ class Book(models.Model):
     id        = fields.IntField(pk=True)
     title     = fields.CharField(max_length=200)
     author    = fields.ForeignKeyField("models.Author", related_name="books")
+    editor    = fields.ForeignKeyField("models.Author", related_name="edited_books", null=True)
     price     = fields.DecimalField(max_digits=10, decimal_places=2, null=True)
     rating    = fields.FloatField(null=True)
     published = fields.DateField(null=True)

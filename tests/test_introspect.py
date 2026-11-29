@@ -176,3 +176,61 @@ class TestPydanticCode:
         assert "pydantic_model_creator" in code
         assert "Author_Pydantic" in code
         assert "AuthorIn_Pydantic" in code
+
+
+class TestFkFields:
+    """FK / O2O now appear in fields[] as virtual fields (kind='fk'/'o2o')."""
+
+    def test_fk_in_fields(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        fk = next((f for f in d["fields"] if f["name"] == "author"), None)
+        assert fk is not None, "FK 'author' should be in fields[]"
+        assert fk["kind"] == "fk"
+        assert fk["pk"] is False
+        assert fk["null"] is False
+        assert fk["readonly"] is False
+        assert fk["related_model"] == "models.Author"
+        assert fk["related_pk"] == "id"
+        assert fk["pk_kind"] == "int"
+        assert fk["column"] == "author_id"
+
+    def test_fk_still_in_relations(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        rel = next((r for r in d["relations"] if r["name"] == "author"), None)
+        assert rel is not None
+        assert rel["type"] == "fk"
+
+    def test_o2o_in_fields(self, tortoise_db, cfg):
+        d = I.describe(Profile, cfg)
+        o2o = next((f for f in d["fields"] if f["name"] == "author"), None)
+        assert o2o is not None
+        assert o2o["kind"] == "o2o"
+        assert o2o["related_model"] == "models.Author"
+
+    def test_m2m_not_in_fields(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        tags = next((f for f in d["fields"] if f["name"] == "tags"), None)
+        assert tags is None, "M2M should stay in relations[] only"
+
+    def test_backward_fk_not_in_fields(self, tortoise_db, cfg):
+        d = I.describe(Author, cfg)
+        books = next((f for f in d["fields"] if f["name"] == "books"), None)
+        assert books is None, "backward FK should stay in relations[] only"
+
+    def test_custom_source_field_fk_in_fields(self, tortoise_db, cfg):
+        d = I.describe(CustomFK, cfg)
+        fk = next((f for f in d["fields"] if f["name"] == "author"), None)
+        assert fk is not None
+        assert fk["kind"] == "fk"
+        # column reported as Tortoise sees it; standard "author_id" fallback
+        assert fk["column"] == "author_id"
+
+
+    def test_nullable_and_non_nullable_fk_both_described(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        author = next(f for f in d["fields"] if f["name"] == "author")
+        editor = next(f for f in d["fields"] if f["name"] == "editor")
+        assert author["null"] is False, "author is non-nullable"
+        assert editor["null"] is True, "editor is nullable"
+        assert author["kind"] == "fk"
+        assert editor["kind"] == "fk"

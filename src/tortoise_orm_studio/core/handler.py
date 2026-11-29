@@ -25,6 +25,7 @@ ASSETS = {   # whitelist: only these files are ever served
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/static/widgets.js": ("widgets.js", "text/javascript; charset=utf-8"),
     "/static/filters.js": ("filters.js", "text/javascript; charset=utf-8"),
+    "/static/pickers.js": ("pickers.js", "text/javascript; charset=utf-8"),
     "/static/app.css": ("app.css", "text/css; charset=utf-8"),
     "/static/alpine.min.js": ("alpine.min.js", "text/javascript; charset=utf-8"),
 }

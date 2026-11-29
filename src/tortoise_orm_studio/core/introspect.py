@@ -1,4 +1,4 @@
-"""Reads Tortoise model metadata and turns it into plain dicts the API can serve."""
+﻿"""Reads Tortoise model metadata and turns it into plain dicts the API can serve."""
 from __future__ import annotations
 
 from typing import Any, Dict, List
@@ -42,20 +42,63 @@ def describe(model: type, config: Any) -> Dict[str, Any]:
     hidden = set(cfg.exclude)
     data: List[Dict[str, Any]] = []
     rels: List[Dict[str, Any]] = []
+
     for name, f in meta.fields_map.items():
         if name in hidden:
             continue
+
+        # ---------- forward FK / O2O: appears as BOTH a relation and a virtual field
         if name in meta.fk_fields or name in meta.o2o_fields:
-            rels.append({"name": name, "type": "fk" if name in meta.fk_fields else "o2o",
-                         "model": model_key(f.related_model), "nullable": bool(f.null),
-                         "column": getattr(f, "source_field", None) or f"{name}_id", "via": None})
+            kind = "fk" if name in meta.fk_fields else "o2o"
+            related = f.related_model
+            related_pk_name = related._meta.pk_attr
+            related_pk_field = related._meta.fields_map[related_pk_name]
+            pk_kind = field_kind(related_pk_field)
+            column = getattr(f, "source_field", None) or f"{name}_id"
+
+            rels.append({
+                "name": name, "type": kind,
+                "model": model_key(related),
+                "nullable": bool(f.null),
+                "column": column,
+                "via": None,
+            })
+            data.append({
+                "name": name,
+                "kind": kind,
+                "pk": False,
+                "null": bool(f.null),
+                "generated": False,
+                "readonly": name in cfg.readonly_fields,
+                "max_length": None,
+                "related_model": model_key(related),
+                "related_pk": related_pk_name,
+                "column": column,
+                "pk_kind": pk_kind,
+            })
+
+        # ---------- M2M: relations only (cannot be set on create/update)
         elif name in meta.m2m_fields:
-            rels.append({"name": name, "type": "m2m", "model": model_key(f.related_model),
-                         "nullable": True, "column": None, "via": None})
+            rels.append({
+                "name": name, "type": "m2m",
+                "model": model_key(f.related_model),
+                "nullable": True,
+                "column": None,
+                "via": None,
+            })
+
+        # ---------- backward FK / O2O: relations only (reverse traversal)
         elif name in meta.backward_fk_fields or name in meta.backward_o2o_fields:
             kind = "backward_fk" if name in meta.backward_fk_fields else "backward_o2o"
-            rels.append({"name": name, "type": kind, "model": model_key(f.related_model),
-                         "nullable": True, "column": None, "via": f.relation_field})
+            rels.append({
+                "name": name, "type": kind,
+                "model": model_key(f.related_model),
+                "nullable": True,
+                "column": None,
+                "via": f.relation_field,
+            })
+
+        # ---------- scalar field
         else:
             kind = field_kind(f)
             d = {"name": name, "kind": kind, "pk": name == meta.pk_attr, "null": bool(f.null),
@@ -66,6 +109,7 @@ def describe(model: type, config: Any) -> Dict[str, Any]:
             if kind == "enum":
                 d["choices"] = [e.value for e in f.enum_type]
             data.append(d)
+
     names = [d["name"] for d in data]
     default_cols = [d["name"] for d in data if d["kind"] not in ("json", "binary", "text")][:8]
     shown = [n for n in (cfg.list_display or default_cols) if n in names]

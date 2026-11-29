@@ -6,12 +6,18 @@ const vm = require("node:vm");
 
 const STATIC = path.resolve(__dirname, "../../../src/tortoise_orm_studio/static");
 
+/** Default fetch stub — returns an empty page. Override per test via options.fetch. */
+function defaultFetch() {
+  return Promise.resolve({
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve({ items: [], total: 0, page: 1, limit: 20 }),
+  });
+}
+
 /**
  * Load a static JS file into a fresh vm context with no DOM.
- * Use for pure-JS modules like filters.js.
- *
- * @param {string} filename  basename under static/, e.g. "filters.js"
- * @returns {{ window: any, context: any }} the sandbox window and full context
+ * @param {string} filename
  */
 function loadNoDOM(filename) {
   const source = fs.readFileSync(path.join(STATIC, filename), "utf8");
@@ -24,13 +30,11 @@ function loadNoDOM(filename) {
 
 /**
  * Load a static JS file into a vm context with a jsdom window/document.
- * Use for modules that touch the DOM, like widgets.js.
- *
  * @param {string} filename
- * @param {string} [html]  initial body HTML
- * @returns {{ window: any, document: any, dom: any, context: any }}
+ * @param {string} [html]
+ * @param {{ fetch?: () => Promise<any> }} [options]
  */
-function loadWithDOM(filename, html) {
+function loadWithDOM(filename, html, options) {
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM(html || "<!doctype html><html><body></body></html>");
   const source = fs.readFileSync(path.join(STATIC, filename), "utf8");
@@ -38,6 +42,11 @@ function loadWithDOM(filename, html) {
     window: dom.window,
     document: dom.window.document,
     console,
+    fetch: (options && options.fetch) || defaultFetch,
+    location: { pathname: "/studio/" },
+    setTimeout,
+    clearTimeout,
+    URLSearchParams,
   };
   vm.createContext(ctx);
   vm.runInContext(source, ctx, { filename });

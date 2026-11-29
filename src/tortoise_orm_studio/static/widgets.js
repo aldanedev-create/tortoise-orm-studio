@@ -1,4 +1,4 @@
-﻿// @ts-check
+// @ts-check
 /**
  * Typed form widgets for tortoise-orm-studio.
  *
@@ -13,12 +13,14 @@
   "use strict";
 
   /**
-   * @param {string} tag
+   * @template {keyof HTMLElementTagNameMap} K
+   * @param {K} tag
    * @param {Record<string, any>} props
    * @param {Array<Node|string>} [children]
-   * @returns {HTMLElement}
+   * @returns {HTMLElementTagNameMap[K]}
    */
   function create(tag, props, children) {
+    /** @type {any} */
     const el = document.createElement(tag);
     for (const k of Object.keys(props || {})) {
       const v = props[k];
@@ -73,6 +75,9 @@
       case "datetime":
         return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(String(value))
           ? null : "Must be YYYY-MM-DDTHH:MM[:SS]";
+      case "fk":
+      case "o2o":
+        return null;  // validity is checked server-side
       default:
         return null;
     }
@@ -262,6 +267,45 @@
             fire(s === "" ? null : { __binary__: s });
           },
         });
+      }
+
+      case "fk":
+      case "o2o": {
+        const wrap = create("div", { class: "fk-widget" });
+        const display = create("input", {
+          type: "text", id: id, readonly: true, class: "fk-display",
+          value: value === null || value === undefined ? "(none)" : String(value),
+        });
+        const pick = create("button", {
+          type: "button", class: "fk-pick", disabled: field.readonly,
+        }, ["Pick"]);
+        const clear = create("button", {
+          type: "button", class: "fk-clear",
+          disabled: field.readonly || value === null || value === undefined,
+        }, ["Clear"]);
+        pick.addEventListener("click", function () {
+          const P = /** @type {any} */ (/** @type {any} */ (window).StudioPicker);
+          if (!P) { setError(errEl, "pickers.js not loaded"); return; }
+          P.request({
+            model: field.related_model || "",
+            label: field.name,
+            onSelect: function (/** @type {unknown} */ pk) {
+              fire(pk);
+              display.value = String(pk);
+              clear.disabled = false;
+            },
+            onCancel: function () { /* no-op */ },
+          });
+        });
+        clear.addEventListener("click", function () {
+          fire(null);
+          display.value = "(none)";
+          clear.disabled = true;
+        });
+        wrap.appendChild(display);
+        wrap.appendChild(pick);
+        wrap.appendChild(clear);
+        return wrap;
       }
 
       default:

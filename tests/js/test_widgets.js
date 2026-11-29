@@ -269,3 +269,69 @@ describe("renderField — onChange", () => {
     assert.match(err.textContent, /Invalid JSON/);
   });
 });
+
+// ───────────────────────── v0.2.2 — FK / O2O widget ─────────────────────────
+
+describe("renderField — fk / o2o", () => {
+  function fkField(extra) {
+    return Object.assign(
+      { name: "author", kind: "fk", pk: false, null: false, readonly: false,
+        related_model: "models.Author", related_pk: "id", column: "author_id",
+        pk_kind: "int" },
+      extra || {}
+    );
+  }
+
+  it("renders display input + Pick + Clear", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField(), 5, () => {});
+    assert.ok(el.querySelector(".fk-display"));
+    assert.ok(el.querySelector(".fk-pick"));
+    assert.ok(el.querySelector(".fk-clear"));
+  });
+
+  it("displays current pk value", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField(), 7, () => {});
+    assert.strictEqual(el.querySelector(".fk-display").value, "7");
+  });
+
+  it("displays '(none)' when value is null", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField({ null: true }), null, () => {});
+    assert.strictEqual(el.querySelector(".fk-display").value, "(none)");
+  });
+
+  it("Clear disabled when value is null", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField({ null: true }), null, () => {});
+    assert.strictEqual(el.querySelector(".fk-clear").disabled, true);
+  });
+
+  it("Clear enabled when value is set", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField(), 5, () => {});
+    assert.strictEqual(el.querySelector(".fk-clear").disabled, false);
+  });
+
+  it("readonly disables Pick", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField({ readonly: true }), 5, () => {});
+    assert.strictEqual(el.querySelector(".fk-pick").disabled, true);
+  });
+
+  it("clicking Clear fires onChange with null", () => {
+    const { SW } = fresh();
+    let received;
+    const el = SW.renderField(fkField({ null: true }), 5, (n, v) => { received = v; });
+    el.querySelector(".fk-clear").click();
+    assert.strictEqual(received, null);
+  });
+
+  it("o2o renders the same controls", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField({ kind: "o2o" }), 3, () => {});
+    assert.ok(el.querySelector(".fk-display"));
+    assert.ok(el.querySelector(".fk-pick"));
+  });
+});

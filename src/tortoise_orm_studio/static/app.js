@@ -2,26 +2,19 @@
 /**
  * Alpine component for tortoise-orm-studio.
  * CSP-safe: no eval, no inline handlers, all logic lives here.
- *
- * Types (Field, ModelDesc, Schema, WidgetsAPI, FilterPredicate, FiltersAPI)
- * come from _types.d.ts. Runtime globals: window.StudioWidgets, window.StudioFilters.
+ * Types (Field, ModelDesc, Schema, WidgetsAPI, FilterPredicate, FiltersAPI, PickerAPI)
+ * come from _types.d.ts. Runtime globals: StudioWidgets, StudioFilters, StudioPicker.
  */
 
 document.addEventListener("alpine:init", () => {
   const base = location.pathname.replace(/\/?$/, "/");
   const enc = encodeURIComponent;
-
   /** @type {any} */
   const Alpine = /** @type {any} */ (window).Alpine;
 
-  /**
-   * @param {string} path
-   * @param {string} [method]
-   * @param {any}    [body]
-   * @returns {Promise<any>}
-   */
+  /** @param {string} path @param {string} [method] @param {any} [body] @returns {Promise<any>} */
   async function api(path, method, body) {
-    /** @type {Record<string, string>} */
+    /** @type {Record<string,string>} */
     const headers = { "x-requested-with": "studio" };
     if (body !== undefined) headers["content-type"] = "application/json";
     const res = await fetch(base + "api/" + path, {
@@ -34,44 +27,32 @@ document.addEventListener("alpine:init", () => {
   }
 
   Alpine.data("studio", () => ({
-    /** @type {Schema|null} */
-    schema: null,
-    /** @type {ModelDesc[]} */
-    models: [],
+    /** @type {Schema|null} */ schema: null,
+    /** @type {ModelDesc[]} */ models: [],
     current: "", view: "list", error: "",
-    /** @type {any[]} */
-    rows: [],
+    /** @type {any[]} */ rows: [],
     total: 0, page: 1, limit: 25, sort: "", search: "",
-    /** @type {string[]} */
-    cols: [],
-    /** @type {string[]} */
-    allCols: [],
-    /** @type {Record<string, boolean>} */
-    hiddenCols: {},
+    /** @type {string[]} */ cols: [],
+    /** @type {string[]} */ allCols: [],
+    /** @type {Record<string,boolean>} */ hiddenCols: {},
     pk: /** @type {string|number|null} */ (null),
     json: "",
-    /** @type {Relation[]} */
-    relations: [],
-    /** @type {any[]} */
-    relRows: [],
-    /** @type {string[]} */
-    relCols: [],
-    relModel: "", relName: "", relType: "", hasRel: false, m2mIds: "",
+    /** @type {Relation[]} */ relations: [],
+    /** @type {any[]} */ relRows: [],
+    /** @type {string[]} */ relCols: [],
+    relModel: "", relName: "", relType: "", hasRel: false,
 
-    // form-mode state (v0.2.0)
+    // form-mode (v0.2.0)
     formMode: "widgets",
-    /** @type {Record<string, any>} */
-    formValues: {},
-    /** @type {Field[]} */
-    formFields: [],
+    /** @type {Record<string,any>} */ formValues: {},
+    /** @type {Field[]} */ formFields: [],
 
-    // filter-builder state (v0.2.1)
-    /** @type {FilterPredicate[]} */
-    filters: [],
+    // filter builder (v0.2.1)
+    /** @type {FilterPredicate[]} */ filters: [],
     draftField: "", draftOp: "eq", draftValue: "", draftError: "",
     showAddFilter: false,
 
-    // ---- derived values
+    // ---- derived
     get isList() { return this.view === "list"; },
     get isDetail() { return this.view === "detail"; },
     get hasError() { return this.error !== ""; },
@@ -88,11 +69,7 @@ document.addEventListener("alpine:init", () => {
     get showJson() { return this.formMode === "json"; },
     get formModeLabel() { return this.formMode === "widgets" ? "JSON view" : "Form view"; },
     get hasFilters() { return this.filters.length > 0; },
-
-    get filterFields() {
-      const m = this.model(this.current);
-      return m ? m.fields : [];
-    },
+    get filterFields() { const m = this.model(this.current); return m ? m.fields : []; },
     get draftFieldObj() {
       return this.filterFields.find(function (f) { return f.name === this.draftField; }, this) || null;
     },
@@ -102,31 +79,17 @@ document.addEventListener("alpine:init", () => {
       const SF = /** @type {FiltersAPI} */ (/** @type {any} */ (window).StudioFilters);
       return SF ? SF.opsForField(f) : [];
     },
-    get draftNeedsValue() {
-      return this.draftOp !== "isnull";
-    },
+    get draftNeedsValue() { return this.draftOp !== "isnull"; },
 
     // ---- helpers
-    /** @param {string} key */
     sideClass(key) { return key === this.current ? "on" : ""; },
-    /** @param {string} c */
-    head(c) {
-      return c + (this.sort === c ? " (asc)" : this.sort === "-" + c ? " (desc)" : "");
-    },
-    /**
-     * @param {any} row
-     * @param {string} c
-     */
+    head(c) { return c + (this.sort === c ? " (asc)" : this.sort === "-" + c ? " (desc)" : ""); },
     cell(row, c) {
       const v = row[c];
       return v === null ? "NULL" : typeof v === "object" ? JSON.stringify(v) : String(v);
     },
-    /** @param {Relation} r */
     relLabel(r) { return r.name + " (" + r.type + ")"; },
-    /** @param {string} key */
-    model(key) {
-      return this.models.find(/** @param {ModelDesc} m */ (m) => m.key === key);
-    },
+    model(key) { return this.models.find((m) => m.key === key); },
 
     // ---- widgets
     renderWidgets() {
@@ -137,18 +100,12 @@ document.addEventListener("alpine:init", () => {
       if (!SW) return;
       for (const f of this.formFields) {
         const field = { ...f, readonly: f.readonly || this.readOnly };
-        const widget = SW.renderField(
-          field,
-          this.formValues[f.name],
+        root.appendChild(SW.renderField(
+          field, this.formValues[f.name],
           (name, val) => this.updateField(name, val),
-        );
-        root.appendChild(widget);
+        ));
       }
     },
-    /**
-     * @param {string} name
-     * @param {any} value
-     */
     updateField(name, value) {
       this.formValues[name] = value;
       this.json = JSON.stringify(this.formValues, null, 2);
@@ -157,7 +114,7 @@ document.addEventListener("alpine:init", () => {
       const m = this.model(this.current);
       if (!m) return;
       this.formFields = this.pk === null
-        ? m.fields.filter(/** @param {Field} f */ (f) => !f.readonly)
+        ? m.fields.filter((f) => !f.readonly)
         : m.fields;
     },
     toggleFormMode() {
@@ -176,9 +133,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     // ---- column chooser
-    /** @param {string} c */
     isHidden(c) { return !!this.hiddenCols[c]; },
-    /** @param {string} c */
     toggleCol(c) {
       if (this.hiddenCols[c]) delete this.hiddenCols[c];
       else this.hiddenCols[c] = true;
@@ -208,8 +163,7 @@ document.addEventListener("alpine:init", () => {
     onDraftFieldChange() {
       const ops = this.draftOps;
       if (ops.indexOf(this.draftOp) === -1) this.draftOp = ops[0] || "eq";
-      this.draftValue = "";
-      this.draftError = "";
+      this.draftValue = ""; this.draftError = "";
     },
     addFilter() {
       const f = this.draftFieldObj;
@@ -220,29 +174,17 @@ document.addEventListener("alpine:init", () => {
       if (err) { this.draftError = err; return; }
       /** @type {FilterPredicate} */
       const pred = {
-        field: f.name,
-        op: this.draftOp,
+        field: f.name, op: this.draftOp,
         value: SF.normalizeValue(f, this.draftOp, this.draftValue),
       };
       this.filters.push(pred);
       this.showAddFilter = false;
-      this.draftValue = "";
-      this.draftError = "";
+      this.draftValue = ""; this.draftError = "";
       this.page = 1;
       return this.load();
     },
-    /** @param {number} i */
-    removeFilter(i) {
-      this.filters.splice(i, 1);
-      this.page = 1;
-      return this.load();
-    },
-    clearFilters() {
-      this.filters = [];
-      this.page = 1;
-      return this.load();
-    },
-    /** @param {FilterPredicate} f */
+    removeFilter(i) { this.filters.splice(i, 1); this.page = 1; return this.load(); },
+    clearFilters() { this.filters = []; this.page = 1; return this.load(); },
     chipLabel(f) {
       const SF = /** @type {FiltersAPI} */ (/** @type {any} */ (window).StudioFilters);
       return SF ? SF.label(f) : f.field + " " + f.op;
@@ -254,42 +196,30 @@ document.addEventListener("alpine:init", () => {
         this.schema = await api("schema");
         this.models = this.schema ? this.schema.models : [];
         if (this.models.length) await this.pick(this.models[0].key);
-      } catch (e) {
-        this.error = e instanceof Error ? e.message : String(e);
-      }
+      } catch (e) { this.error = e instanceof Error ? e.message : String(e); }
     },
-    /** @param {() => Promise<void>|void} fn */
     async guard(fn) {
       try { this.error = ""; await fn(); }
       catch (e) { this.error = e instanceof Error ? e.message : String(e); }
     },
-    /** @param {string} key */
     async pick(key) {
       this.current = key; this.page = 1; this.search = ""; this.sort = "";
-      this.filters = [];
-      this.view = "list";
-      this.resetCols();
+      this.filters = []; this.view = "list"; this.resetCols();
       await this.load();
     },
     async load() {
       await this.guard(async () => {
         const m = this.model(this.current);
         if (!m) return;
-        const qs = new URLSearchParams({
-          page: String(this.page),
-          limit: String(this.limit),
-        });
+        const qs = new URLSearchParams({ page: String(this.page), limit: String(this.limit) });
         if (this.sort) qs.set("sort", this.sort);
         if (this.search) qs.set("search", this.search);
         if (this.filters.length) qs.set("filter", JSON.stringify(this.filters));
         const d = await api("models/" + this.current + "?" + qs.toString());
-        this.rows = d.items;
-        this.total = d.total;
-        this.limit = d.limit;
+        this.rows = d.items; this.total = d.total; this.limit = d.limit;
       });
     },
     doSearch() { this.page = 1; return this.load(); },
-    /** @param {string} c */
     sortBy(c) { this.sort = this.sort === c ? "-" + c : c; return this.load(); },
     prev() { this.page -= 1; return this.load(); },
     next() { this.page += 1; return this.load(); },
@@ -298,45 +228,35 @@ document.addEventListener("alpine:init", () => {
     newRow() {
       const m = this.model(this.current);
       if (!m) return;
-      /** @type {Record<string, any>} */
+      /** @type {Record<string,any>} */
       const blank = {};
       for (const f of m.fields) if (!f.readonly) blank[f.name] = null;
-      this.pk = null;
-      this.formValues = blank;
+      this.pk = null; this.formValues = blank;
       this.json = JSON.stringify(blank, null, 2);
-      this.formMode = "widgets";
-      this.resetRel(m);
-      this.view = "detail";
+      this.formMode = "widgets"; this.resetRel(m); this.view = "detail";
       this.setFormFields();
       /** @type {any} */ (this).$nextTick(() => this.renderWidgets());
     },
-
-    /** @param {any} row */
     async openRow(row) {
       await this.guard(async () => {
         const rec = await api("models/" + this.current + "/" + enc(row._pk));
-        this.pk = row._pk;
-        this.formValues = rec;
+        this.pk = row._pk; this.formValues = rec;
         this.json = JSON.stringify(rec, null, 2);
         this.formMode = "widgets";
         const m = this.model(this.current);
         if (m) this.resetRel(m);
-        this.view = "detail";
-        this.setFormFields();
+        this.view = "detail"; this.setFormFields();
         /** @type {any} */ (this).$nextTick(() => this.renderWidgets());
       });
     },
-
-    /** @param {ModelDesc} m */
     resetRel(m) {
       this.relations = m.relations; this.hasRel = false;
-      this.relRows = []; this.relType = ""; this.m2mIds = "";
+      this.relRows = []; this.relType = "";
     },
-
     payload() {
       const m = this.model(this.current);
       if (!m) return {};
-      /** @type {Record<string, any>} */
+      /** @type {Record<string,any>} */
       const out = {};
       for (const f of m.fields) {
         if (f.readonly) continue;
@@ -345,7 +265,6 @@ document.addEventListener("alpine:init", () => {
       }
       return out;
     },
-
     save() {
       return this.guard(async () => {
         if (this.formMode === "json") {
@@ -360,7 +279,6 @@ document.addEventListener("alpine:init", () => {
         this.view = "list"; await this.load();
       });
     },
-
     remove() {
       return this.guard(async () => {
         if (!confirm("Delete this row?")) return;
@@ -368,8 +286,6 @@ document.addEventListener("alpine:init", () => {
         this.view = "list"; await this.load();
       });
     },
-
-    /** @param {Relation} r */
     showRel(r) {
       return this.guard(async () => {
         const d = await api("models/" + this.current + "/" + enc(this.pk) + "/" + r.name);
@@ -379,17 +295,29 @@ document.addEventListener("alpine:init", () => {
         this.relRows = d.items; this.hasRel = true;
       });
     },
-    /** @param {any} it */
     openRelated(it) { this.current = this.relModel; return this.openRow(it); },
-    /** @param {string} verb */
-    m2mCall(verb) {
-      return this.guard(async () => {
-        const ids = this.m2mIds.split(",").map(/** @param {string} s */ (s) => s.trim()).filter(Boolean);
-        await api("models/" + this.current + "/" + enc(this.pk) + "/" + this.relName, verb, { ids });
+
+    // ---- m2m via picker (v0.2.2)
+    /** @param {"add"|"remove"} mode */
+    openM2mPicker(mode) {
+      const P = /** @type {PickerAPI} */ (/** @type {any} */ (window).StudioPicker);
+      if (!P) { this.error = "pickers.js not loaded"; return; }
+      P.request({
+        model: this.relModel,
+        multiSelect: true,
+        label: this.relName,
+        preselect: mode === "remove" ? this.relRows.map((r) => r._pk) : [],
+        onConfirm: (pks) => { this.m2mApply(mode, pks); },
+      });
+    },
+    /** @param {"add"|"remove"} mode @param {string[]} pks */
+    async m2mApply(mode, pks) {
+      if (!pks.length) return;
+      const verb = mode === "add" ? "POST" : "DELETE";
+      await this.guard(async () => {
+        await api("models/" + this.current + "/" + enc(this.pk) + "/" + this.relName, verb, { ids: pks });
         await this.showRel({ name: this.relName, type: /** @type {any} */ (this.relType), model: this.relModel });
       });
     },
-    m2mAdd() { return this.m2mCall("POST"); },
-    m2mRemove() { return this.m2mCall("DELETE"); },
   }));
 });

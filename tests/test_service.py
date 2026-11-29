@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 import csv
 import io
 import pytest
@@ -411,3 +411,112 @@ async def test_m2m_missing_target_404(tortoise_db):
     with pytest.raises(StudioError) as e:
         await svc().m2m("models.Book", str(bk.id), "tags", [99999], True, None, None)
     assert e.value.status == 404
+
+
+# ============================================================
+# v0.2.2 — FK / O2O virtual field handling
+# ============================================================
+
+async def test_create_with_fk(tortoise_db):
+    ann = await Author.create(name="Ann")
+    row = await svc().create("models.Book", {"title": "B1", "author": ann.id}, None, None)
+    assert row["title"] == "B1"
+    assert row["author"] == ann.id, "FK returned as pk"
+    bk = await Book.get(id=row["_pk"])
+    assert bk.author_id == ann.id
+
+
+async def test_create_with_null_fk(tortoise_db):
+    ann = await Author.create(name="Ann")
+    row = await svc().create("models.Book", {"title": "B1", "author": ann.id, "editor": None}, None, None)
+    bk = await Book.get(id=row["_pk"])
+    assert bk.editor_id is None
+
+
+async def test_create_bad_fk_target_404(tortoise_db):
+    with pytest.raises(StudioError) as e:
+        await svc().create("models.Book", {"title": "B1", "author": 99999}, None, None)
+    assert e.value.status == 404
+    assert e.value.code == "not_found"
+
+
+async def test_update_fk(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bob = await Author.create(name="Bob")
+    bk = await Book.create(title="B1", author=ann)
+    row = await svc().update("models.Book", str(bk.id), {"author": bob.id}, None, None)
+    assert row["author"] == bob.id
+    bk = await Book.get(id=bk.id)
+    assert bk.author_id == bob.id
+
+
+async def test_update_fk_to_null(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bob = await Author.create(name="Bob")
+    bk = await Book.create(title="B1", author=ann, editor=bob)
+    row = await svc().update("models.Book", str(bk.id), {"editor": None}, None, None)
+    assert row["editor"] is None
+
+
+async def test_update_bad_fk_target_404(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bk = await Book.create(title="B1", author=ann)
+    with pytest.raises(StudioError) as e:
+        await svc().update("models.Book", str(bk.id), {"author": 99999}, None, None)
+    assert e.value.status == 404
+
+
+async def test_get_returns_fk_as_pk(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bk = await Book.create(title="B1", author=ann)
+    row = await svc().get("models.Book", str(bk.id), None)
+    assert row["author"] == ann.id, "should be the pk, not Author(1)"
+
+
+async def test_list_returns_fk_as_pk(tortoise_db):
+    ann = await Author.create(name="Ann")
+    await Book.create(title="B1", author=ann)
+    out = await svc().list("models.Book", 1, 25, None, [], None, None)
+    assert out["items"][0]["author"] == ann.id
+
+
+async def test_export_includes_fk_pk(tortoise_db):
+    ann = await Author.create(name="Ann")
+    await Book.create(title="B1", author=ann)
+    ctype, body = await svc().export("models.Book", "json", None, [], None, None)
+    import json as _json
+    data = _json.loads(body)
+    assert data[0]["author"] == ann.id
+
+
+async def test_create_o2o(tortoise_db):
+    ann = await Author.create(name="Ann")
+    row = await svc().create("models.Profile", {"author": ann.id, "website": "ann.io"}, None, None)
+    assert row["author"] == ann.id
+    p = await Profile.get(id=row["_pk"])
+    assert p.author_id == ann.id
+
+
+async def test_readonly_blocks_fk_create(tortoise_db):
+    with pytest.raises(StudioError) as e:
+        await StudioService(StudioConfig(read_only=True)).create(
+            "models.Book", {"title": "B", "author": 1}, None, None)
+    assert e.value.code == "read_only"
+
+
+async def test_create_null_on_non_nullable_fk_400(tortoise_db):
+    """Null on a non-nullable FK raises a clean StudioError, not a raw ValueError."""
+    with pytest.raises(StudioError) as e:
+        await svc().create("models.Book", {"title": "B1", "author": None}, None, None)
+    assert e.value.status == 400
+    assert e.value.code == "bad_request"
+    assert "author" in e.value.message
+
+
+async def test_update_null_on_non_nullable_fk_400(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bk = await Book.create(title="B1", author=ann)
+    with pytest.raises(StudioError) as e:
+        await svc().update("models.Book", str(bk.id), {"author": None}, None, None)
+    assert e.value.status == 400
+    assert e.value.code == "bad_request"

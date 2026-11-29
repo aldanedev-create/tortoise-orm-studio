@@ -1,10 +1,10 @@
-﻿// Global type declarations shared by widgets.js and app.js.
-// Not a module (no import/export) — these types are globally visible to both files.
-// Not served at runtime — dev-only, consumed by VSCode's TS language server.
+﻿// Global type declarations shared by widgets.js, filters.js, pickers.js, app.js.
+// Not a module — globally visible to all four files. Dev-only, not served at runtime.
 
 type FieldKind =
   | "bool" | "int" | "float" | "decimal" | "string" | "text" | "enum"
-  | "date" | "time" | "datetime" | "json" | "binary" | "uuid";
+  | "date" | "time" | "datetime" | "json" | "binary" | "uuid"
+  | "fk" | "o2o";
 
 type Field = {
   name: string;
@@ -14,6 +14,11 @@ type Field = {
   readonly: boolean;
   max_length?: number | null;
   choices?: string[];
+  // v0.2.2 — virtual FK/O2O fields
+  related_model?: string;
+  related_pk?: string;
+  column?: string;
+  pk_kind?: "int" | "float" | "uuid" | "string";
 };
 
 type Relation = {
@@ -42,15 +47,11 @@ type Schema = {
   connections: string[];
 };
 
+type FilterPredicate = { field: string; op: string; value: unknown };
+
 type WidgetsAPI = {
   renderField: (field: Field, value: unknown, onChange: (name: string, value: unknown) => void) => HTMLElement;
   validate: (field: Field, value: unknown) => string | null;
-};
-
-type FilterPredicate = {
-  field: string;
-  op: string;
-  value: unknown;
 };
 
 type FiltersAPI = {
@@ -63,3 +64,15 @@ type FiltersAPI = {
   BASE_OPS: string[];
   TEXT_OPS: string[];
 };
+
+type PickerConfig = {
+  model: string;
+  label?: string;
+  multiSelect?: boolean;
+  preselect?: Array<string | number>;
+  onSelect?: (pk: unknown) => void;
+  onConfirm?: (pks: Array<string>) => void;
+  onCancel?: () => void;
+};
+
+type PickerAPI = { request: (cfg: PickerConfig) => void };

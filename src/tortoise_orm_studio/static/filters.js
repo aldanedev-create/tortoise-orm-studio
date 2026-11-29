@@ -1,4 +1,4 @@
-﻿// @ts-check
+// @ts-check
 /**
  * Filter predicates for the list-view filter builder.
  *
@@ -44,6 +44,14 @@
       case "float":   return parseFloat(String(raw));
       case "bool":    return raw === "true" || raw === true;
       case "decimal": return String(raw);
+      case "fk":
+      case "o2o":
+        // Coerce to the related model's pk type
+        switch (field.pk_kind) {
+          case "int":   return parseInt(String(raw), 10);
+          case "float": return parseFloat(String(raw));
+          default:      return String(raw);
+        }
       default:        return raw;
     }
   }

@@ -1,4 +1,4 @@
-﻿"""Every shipped static file must be CSP-clean.
+"""Every shipped static file must be CSP-clean.
 
 The handler sends ``script-src 'self'`` — no inline <script>, no onclick=,
 no javascript: URLs, no style="...". This test enforces it on the source
@@ -19,7 +19,7 @@ STATIC = (
 
 
 HTML = [STATIC / "index.html"]
-JS = [STATIC / "app.js", STATIC / "widgets.js", STATIC / "filters.js"]
+JS = [STATIC / "app.js", STATIC / "widgets.js", STATIC / "filters.js", STATIC / "pickers.js"]
 
 
 # --- HTML checks

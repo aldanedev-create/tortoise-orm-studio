@@ -265,3 +265,8 @@ class TestHeaders:
         r = await handler_ro.handle(make(path="/static/filters.js"))
         assert r.status == 200
         assert "javascript" in r.headers["content-type"]
+
+    async def test_pickers_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/pickers.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]
