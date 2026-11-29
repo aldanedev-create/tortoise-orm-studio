@@ -158,11 +158,20 @@ def main() -> None:
         print(f"  {CHANGELOG.relative_to(ROOT)} updated")
 
     # ── tests ──
+        # ── tests ──
     print(f"\n[2/5] test suite")
     if args.skip_tests:
         print("  skipped (--skip-tests)")
     else:
         run([sys.executable, "-m", "pytest", "-q"])
+
+    js_dir = ROOT / "tests" / "js"
+    node_modules = js_dir / "node_modules"
+    if node_modules.exists():
+        print("  [js] running JS tests")
+        run(["npm", "test", "--prefix", str(js_dir)])
+    else:
+        print("  [js] skipped (no node_modules — run `cd tests/js && npm install`)")
 
     if args.dry_run:
         print("\n[dry-run] stopping before build/commit/tag/push")

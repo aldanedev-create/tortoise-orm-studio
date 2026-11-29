@@ -272,9 +272,12 @@
       case "fk":
       case "o2o": {
         const wrap = create("div", { class: "fk-widget" });
+        const dv = field.display_value != null
+          ? String(field.display_value)
+          : (value === null || value === undefined ? "(none)" : String(value));
         const display = create("input", {
           type: "text", id: id, readonly: true, class: "fk-display",
-          value: value === null || value === undefined ? "(none)" : String(value),
+          value: dv,
         });
         const pick = create("button", {
           type: "button", class: "fk-pick", disabled: field.readonly,

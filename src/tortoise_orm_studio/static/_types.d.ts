@@ -1,5 +1,5 @@
-﻿// Global type declarations shared by widgets.js, filters.js, pickers.js, app.js.
-// Not a module — globally visible to all four files. Dev-only, not served at runtime.
+﻿// Global type declarations. Shared by widgets.js, filters.js, pickers.js, toasts.js, app.js.
+// Not a module — globally visible. Dev-only, not served at runtime.
 
 type FieldKind =
   | "bool" | "int" | "float" | "decimal" | "string" | "text" | "enum"
@@ -14,12 +14,15 @@ type Field = {
   readonly: boolean;
   max_length?: number | null;
   choices?: string[];
-  // v0.2.2 — virtual FK/O2O fields
   related_model?: string;
   related_pk?: string;
   column?: string;
   pk_kind?: "int" | "float" | "uuid" | "string";
+  display_field?: string;
+  display_value?: string | number | null;
 };
+
+type FilterPath = { kind: FieldKind; traversal: boolean; via?: string };
 
 type Relation = {
   name: string;
@@ -39,12 +42,20 @@ type ModelDesc = {
   relations: Relation[];
   list_display: string[];
   search_fields: string[];
+  filter_paths: Record<string, FilterPath>;
+};
+
+type Limits = {
+  default_page_size: number;
+  max_page_size: number;
+  max_bulk: number;
 };
 
 type Schema = {
   read_only: boolean;
   models: ModelDesc[];
   connections: string[];
+  limits: Limits;
 };
 
 type FilterPredicate = { field: string; op: string; value: unknown };
@@ -74,5 +85,29 @@ type PickerConfig = {
   onConfirm?: (pks: Array<string>) => void;
   onCancel?: () => void;
 };
-
 type PickerAPI = { request: (cfg: PickerConfig) => void };
+
+type ToastsAPI = {
+  show: (message: string, kind?: "info" | "success" | "warn" | "error") => HTMLElement;
+  error: (message: string) => HTMLElement;
+  warn: (message: string) => HTMLElement;
+  info: (message: string) => HTMLElement;
+  success: (message: string) => HTMLElement;
+  clear: () => void;
+};
+
+// ─── v0.3.0 panels ───
+
+type MigrationsInfo = {
+  available: boolean;
+  connection: string | null;
+  applied: Array<{ app: string; version: string }>;
+  migrations_dir: string | null;
+  pending: Array<{ app: string; version: string; file: string }>;
+};
+
+type PreviewResult = { code: string; sql: string | null };
+
+type PlaygroundAPI = { render: (result: PreviewResult | null) => HTMLElement };
+type ErAPI = { render: (mermaid: string | null) => HTMLElement };
+type MigrationsAPI = { render: (info: MigrationsInfo | null) => HTMLElement };

@@ -50,7 +50,7 @@ class StudioService:
         return {f["name"]: I.enum_type(model, f["name"]) for f in desc["fields"] if f["kind"] == "enum"}
 
     def _row(self, obj: Any, desc: Dict[str, Any]) -> Dict[str, Any]:
-        """Serialize a model instance. FK/O2O virtual fields return the target's pk."""
+        """Serialize one instance. FK/O2O return the target pk in the field slot."""
         row: Dict[str, Any] = {}
         for f in desc["fields"]:
             if f["kind"] in ("fk", "o2o"):
@@ -59,6 +59,33 @@ class StudioService:
                 row[f["name"]] = to_json(getattr(obj, f["name"]))
         row["_pk"] = to_json(obj.pk)
         return row
+
+    async def _rows_with_display(self, objs: List[Any], desc: Dict[str, Any],
+                                 conn: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Serialize a batch, batch-fetching FK/O2O display values in one query per FK field."""
+        rows = [self._row(o, desc) for o in objs]
+        fk_fields = [f for f in desc["fields"]
+                     if f["kind"] in ("fk", "o2o") and f.get("display_field")]
+        db = self._db(conn) if conn else None
+        for f in fk_fields:
+            pks = {r[f["name"]] for r in rows if r.get(f["name"]) is not None}
+            if not pks:
+                continue
+            related_model = I.all_models().get(f["related_model"])
+            if related_model is None:
+                continue
+            pk_attr = f["related_pk"]
+            disp_attr = f["display_field"]
+            qs = related_model.filter(**{f"{pk_attr}__in": list(pks)})
+            if db:
+                qs = qs.using_db(db)
+            related_objs = await qs
+            disp_map = {str(getattr(o, pk_attr)): to_json(getattr(o, disp_attr)) for o in related_objs}
+            for r in rows:
+                v = r.get(f["name"])
+                if v is not None:
+                    r[f"{f['name']}_display"] = disp_map.get(str(v))
+        return rows
 
     def _pk(self, desc: Dict[str, Any], raw: Any) -> Any:
         kind = next(f["kind"] for f in desc["fields"] if f["pk"])
@@ -79,8 +106,16 @@ class StudioService:
     # ---------- schema / meta
     def schema(self) -> Dict[str, Any]:
         models = [I.describe(m, self.config) for k, m in I.all_models().items() if self.config.is_allowed(k)]
-        return {"read_only": self.config.read_only, "models": models,
-                "connections": list(connections.db_config)}
+        return {
+            "read_only": self.config.read_only,
+            "models": models,
+            "connections": list(connections.db_config),
+            "limits": {
+                "default_page_size": self.config.default_page_size,
+                "max_page_size": self.config.max_page_size,
+                "max_bulk": self.config.max_bulk,
+            },
+        }
 
     def er(self) -> Dict[str, str]:
         allowed = {k: m for k, m in I.all_models().items() if self.config.is_allowed(k)}
@@ -90,14 +125,8 @@ class StudioService:
         return {"code": I.pydantic_code(self.model(key))}
 
     async def migrations(self) -> Dict[str, Any]:
-        for name in list(connections.db_config):
-            try:
-                rows = await connections.get(name).execute_query_dict(
-                    "SELECT app, version FROM aerich ORDER BY id")
-                return {"available": True, "connection": name, "applied": rows}
-            except Exception:
-                continue
-        return {"available": False, "applied": []}
+        from . import aerich
+        return await aerich.inspect(self.config.migrations_dir)
 
     # ---------- reads
     async def list(self, key: str, page: int, limit: Optional[int], sort: Optional[str],
@@ -112,11 +141,14 @@ class StudioService:
         total = await qs.count()
         qs = qs.order_by(*(built["order"] or [desc["pk"]]))
         items = await qs.offset((page - 1) * limit).limit(limit)
-        return {"items": [self._row(o, desc) for o in items], "total": total, "page": page, "limit": limit}
+        rows = await self._rows_with_display(items, desc, conn)
+        return {"items": rows, "total": total, "page": page, "limit": limit}
 
     async def get(self, key: str, pk: str, conn: Optional[str]) -> Dict[str, Any]:
         model, desc = self._ctx(key)
-        return self._row(await self._get(model, desc, pk, conn), desc)
+        obj = await self._get(model, desc, pk, conn)
+        rows = await self._rows_with_display([obj], desc, conn)
+        return rows[0]
 
     async def related(self, key: str, pk: str, rel: str, page: int, limit: Optional[int],
                       conn: Optional[str]) -> Dict[str, Any]:
@@ -136,8 +168,8 @@ class StudioService:
             qs = getattr(obj, rel).all() if r["type"] in ("m2m", "backward_fk") else rmodel.filter(**{r["via"]: obj.pk})
             total = await qs.count()
             items = await qs.order_by(rdesc["pk"]).offset((page - 1) * limit).limit(limit)
-        return {"model": r["model"], "items": [self._row(o, rdesc) for o in items],
-                "total": total, "page": page, "limit": limit}
+        rows = await self._rows_with_display(items, rdesc, conn)
+        return {"model": r["model"], "items": rows, "total": total, "page": page, "limit": limit}
 
     async def export(self, key: str, fmt: str, sort: Optional[str], filters: List[Dict[str, Any]],
                      search: Optional[str], conn: Optional[str]) -> Tuple[str, bytes]:
@@ -147,7 +179,7 @@ class StudioService:
         if built["q"] is not None:
             qs = qs.filter(built["q"])
         objs = await qs.order_by(*(built["order"] or [desc["pk"]])).limit(self.config.max_export_rows)
-        rows = [self._row(o, desc) for o in objs]
+        rows = [self._row(o, desc) for o in objs]  # exports use pk, not display
         if fmt == "json":
             return "application/json", json.dumps(rows).encode()
         cols = [f["name"] for f in desc["fields"]]
@@ -179,10 +211,16 @@ class StudioService:
         return {"code": code, "sql": sql}
 
     # ---------- writes
+    def _display_suffixes(self, desc: Dict[str, Any]) -> set:
+        return {f"{f['name']}_display" for f in desc["fields"] if f["kind"] in ("fk", "o2o")}
+
     def _coerce(self, model: type, desc: Dict[str, Any], data: Dict[str, Any], creating: bool) -> Dict[str, Any]:
         by_name = {f["name"]: f for f in desc["fields"]}
+        computed = self._display_suffixes(desc)
         out: Dict[str, Any] = {}
         for k, v in data.items():
+            if k in computed:
+                continue  # server-side computed, never stored
             f = by_name.get(k)
             if f is None:
                 raise StudioError(400, "unknown_field", f"Unknown field: {k}")
@@ -191,30 +229,25 @@ class StudioService:
             if f["kind"] in ("fk", "o2o"):
                 if v is None and not f["null"]:
                     raise StudioError(400, "bad_request", f"{k} is required")
-                pk_kind = f["pk_kind"]
-                out[f"{k}_id"] = None if v is None else from_json(pk_kind, v)
+                out[f"{k}_id"] = None if v is None else from_json(f["pk_kind"], v)
             else:
                 out[k] = from_json(f["kind"], v, I.enum_type(model, k) if f["kind"] == "enum" else None)
         return out
 
     async def _validate_fk(self, desc: Dict[str, Any], coerced: Dict[str, Any]) -> None:
-        """Reject FK/O2O values whose target rows don't exist."""
         for f in desc["fields"]:
             if f["kind"] not in ("fk", "o2o"):
                 continue
             key = f"{f['name']}_id"
             if key not in coerced or coerced[key] is None:
                 continue
-            related_key = f["related_model"]
             try:
-                related_model = self.model(related_key)
+                related_model = self.model(f["related_model"])
             except StudioError:
-                continue  # unregistered related model; DB constraint will catch
-            pk_attr = f["related_pk"]
-            target = await related_model.get_or_none(**{pk_attr: coerced[key]})
+                continue
+            target = await related_model.get_or_none(**{f["related_pk"]: coerced[key]})
             if target is None:
-                raise StudioError(404, "not_found",
-                                  f"{related_key} {coerced[key]} not found")
+                raise StudioError(404, "not_found", f"{f['related_model']} {coerced[key]} not found")
 
     async def create(self, key: str, data: Dict[str, Any], conn: Optional[str], actor: Any) -> Dict[str, Any]:
         self._writable()
@@ -222,7 +255,8 @@ class StudioService:
         coerced = self._coerce(model, desc, data, True)
         await self._validate_fk(desc, coerced)
         obj = await model.create(using_db=self._db(conn), **coerced)
-        row = self._row(obj, desc)
+        rows = await self._rows_with_display([obj], desc, conn)
+        row = rows[0]
         await self._audit("create", key, obj.pk, None, row, actor)
         return row
 
@@ -230,12 +264,12 @@ class StudioService:
         self._writable()
         model, desc = self._ctx(key)
         obj = await self._get(model, desc, pk, conn)
-        before = self._row(obj, desc)
+        before = (await self._rows_with_display([obj], desc, conn))[0]
         coerced = self._coerce(model, desc, data, False)
         await self._validate_fk(desc, coerced)
         obj.update_from_dict(coerced)
         await obj.save(using_db=self._db(conn))
-        after = self._row(obj, desc)
+        after = (await self._rows_with_display([obj], desc, conn))[0]
         await self._audit("update", key, obj.pk, before, after, actor)
         return after
 
@@ -272,5 +306,6 @@ class StudioService:
             targets.append(t)
         manager = getattr(obj, rel)
         await (manager.add(*targets) if add else manager.remove(*targets))
-        await self._audit("m2m_add" if add else "m2m_remove", key, obj.pk, None, {"relation": rel, "ids": ids}, actor)
+        await self._audit("m2m_add" if add else "m2m_remove", key, obj.pk, None,
+                          {"relation": rel, "ids": ids}, actor)
         return {"ok": True, "count": len(targets)}

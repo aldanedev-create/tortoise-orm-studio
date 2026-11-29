@@ -234,3 +234,51 @@ class TestFkFields:
         assert editor["null"] is True, "editor is nullable"
         assert author["kind"] == "fk"
         assert editor["kind"] == "fk"
+
+
+class TestDisplayAndPaths:
+    """v0.2.3 — FK display_field + filter_paths."""
+
+    def test_fk_has_display_field(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        fk = next(f for f in d["fields"] if f["name"] == "author")
+        assert "display_field" in fk
+        assert fk["display_field"] == "name", "Author has a string field 'name'"
+
+    def test_fk_display_falls_back_to_pk(self, tortoise_db, cfg):
+        # Tag only has 'id' and 'name' — name is a string, so should use name.
+        d = I.describe(Book, cfg)
+        # No model with only-pk scalar exists. Check that display_field is never None.
+        for f in d["fields"]:
+            if f["kind"] in ("fk", "o2o"):
+                assert f["display_field"] is not None
+
+    def test_filter_paths_includes_direct_fields(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        paths = d["filter_paths"]
+        assert "title" in paths
+        assert paths["title"]["kind"] == "string"
+        assert paths["title"]["traversal"] is False
+
+    def test_filter_paths_includes_fk_traversal(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        paths = d["filter_paths"]
+        assert "author.name" in paths, "author.name should be a filterable path"
+        assert paths["author.name"]["kind"] == "string"
+        assert paths["author.name"]["traversal"] is True
+        assert paths["author.name"]["via"] == "author"
+
+    def test_filter_paths_includes_fk_numeric(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        assert "author.age" in d["filter_paths"]
+        assert d["filter_paths"]["author.age"]["kind"] == "int"
+
+    def test_filter_paths_excludes_m2m(self, tortoise_db, cfg):
+        d = I.describe(Book, cfg)
+        # tags is m2m — its fields must not appear as traversable
+        assert not any(p.startswith("tags.") for p in d["filter_paths"])
+
+    def test_filter_paths_excludes_backward(self, tortoise_db, cfg):
+        d = I.describe(Author, cfg)
+        # books is backward_fk — its fields must not appear as traversable
+        assert not any(p.startswith("books.") for p in d["filter_paths"])

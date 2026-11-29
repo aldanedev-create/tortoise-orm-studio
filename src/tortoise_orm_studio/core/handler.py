@@ -26,6 +26,10 @@ ASSETS = {   # whitelist: only these files are ever served
     "/static/widgets.js": ("widgets.js", "text/javascript; charset=utf-8"),
     "/static/filters.js": ("filters.js", "text/javascript; charset=utf-8"),
     "/static/pickers.js": ("pickers.js", "text/javascript; charset=utf-8"),
+    "/static/toasts.js": ("toasts.js", "text/javascript; charset=utf-8"),
+    "/static/playground.js": ("playground.js", "text/javascript; charset=utf-8"),
+    "/static/er.js": ("er.js", "text/javascript; charset=utf-8"),
+    "/static/migrations.js": ("migrations.js", "text/javascript; charset=utf-8"),
     "/static/app.css": ("app.css", "text/css; charset=utf-8"),
     "/static/alpine.min.js": ("alpine.min.js", "text/javascript; charset=utf-8"),
 }

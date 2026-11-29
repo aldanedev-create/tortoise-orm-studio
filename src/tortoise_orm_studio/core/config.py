@@ -27,6 +27,7 @@ class StudioConfig:
     max_export_rows: int = 10000
     max_bulk: int = 500
     audit: Optional[AuditHook] = None
+    migrations_dir: Optional[str] = None  # Aerich migrations directory; auto-detected if None
     model_cfg: Dict[type, ModelConfig] = field(default_factory=dict)
 
     def cfg_for(self, model: type) -> ModelConfig:

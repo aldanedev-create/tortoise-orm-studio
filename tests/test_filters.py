@@ -165,3 +165,42 @@ class TestCombined:
         out = _q(author_desc, author_enums,
                  filters=[{"field": "role", "op": "eq", "value": "admin"}])
         assert out["q"] is not None
+
+
+class TestTraversal:
+    """v0.2.3 — filters and sorts with 'fk.field' dotted paths."""
+
+    @pytest.fixture
+    def book_desc(self, tortoise_db):
+        return I.describe(Book, StudioConfig())
+
+    def test_filter_author_name_icontains(self, book_desc):
+        out = _q(book_desc, filters=[{"field": "author.name", "op": "icontains", "value": "ann"}])
+        assert "author__name__icontains" in out["code"]
+
+    def test_filter_author_age_gte(self, book_desc):
+        out = _q(book_desc, filters=[{"field": "author.age", "op": "gte", "value": 18}])
+        assert "author__age__gte" in out["code"]
+
+    def test_filter_unknown_traversal_field_400(self, book_desc):
+        with pytest.raises(StudioError) as e:
+            _q(book_desc, filters=[{"field": "author.nope", "op": "eq", "value": "x"}])
+        assert e.value.code == "bad_filter"
+
+    def test_filter_traversal_text_op_on_int_400(self, book_desc):
+        with pytest.raises(StudioError) as e:
+            _q(book_desc, filters=[{"field": "author.age", "op": "contains", "value": "1"}])
+        assert e.value.code == "bad_filter"
+
+    def test_sort_author_name_asc(self, book_desc):
+        out = _q(book_desc, sort="author.name")
+        assert out["order"] == ["author__name"]
+
+    def test_sort_author_name_desc(self, book_desc):
+        out = _q(book_desc, sort="-author.name")
+        assert out["order"] == ["-author__name"]
+
+    def test_sort_traversal_on_json_400(self, book_desc):
+        with pytest.raises(StudioError) as e:
+            _q(book_desc, sort="author.metadata")
+        assert e.value.code == "bad_sort"

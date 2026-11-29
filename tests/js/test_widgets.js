@@ -335,3 +335,34 @@ describe("renderField — fk / o2o", () => {
     assert.ok(el.querySelector(".fk-pick"));
   });
 });
+
+// ───────────────────────── v0.2.3 — FK display_value ─────────────────────────
+
+describe("renderField — fk display_value", () => {
+  function fkField(extra) {
+    return Object.assign(
+      { name: "author", kind: "fk", pk: false, null: false, readonly: false,
+        related_model: "models.Author", related_pk: "id", column: "author_id",
+        pk_kind: "int", display_field: "name" },
+      extra || {}
+    );
+  }
+
+  it("uses display_value when provided", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField({ display_value: "Ann" }), 5, () => {});
+    assert.strictEqual(el.querySelector(".fk-display").value, "Ann");
+  });
+
+  it("falls back to pk when display_value null", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField(), 5, () => {});
+    assert.strictEqual(el.querySelector(".fk-display").value, "5");
+  });
+
+  it("shows (none) when both are null", () => {
+    const { SW } = fresh();
+    const el = SW.renderField(fkField({ null: true }), null, () => {});
+    assert.strictEqual(el.querySelector(".fk-display").value, "(none)");
+  });
+});

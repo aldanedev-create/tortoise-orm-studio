@@ -19,7 +19,16 @@ STATIC = (
 
 
 HTML = [STATIC / "index.html"]
-JS = [STATIC / "app.js", STATIC / "widgets.js", STATIC / "filters.js", STATIC / "pickers.js"]
+JS = [
+    STATIC / "app.js",
+    STATIC / "widgets.js",
+    STATIC / "filters.js",
+    STATIC / "pickers.js",
+    STATIC / "toasts.js",
+    STATIC / "playground.js",
+    STATIC / "er.js",
+    STATIC / "migrations.js",
+]
 
 
 # --- HTML checks

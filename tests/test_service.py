@@ -520,3 +520,101 @@ async def test_update_null_on_non_nullable_fk_400(tortoise_db):
         await svc().update("models.Book", str(bk.id), {"author": None}, None, None)
     assert e.value.status == 400
     assert e.value.code == "bad_request"
+
+# ============================================================
+# v0.2.3 — FK display + filter traversal + schema limits
+# ============================================================
+
+async def test_schema_has_limits(tortoise_db):
+    out = svc().schema()
+    assert "limits" in out
+    assert out["limits"]["max_bulk"] == 500
+    assert out["limits"]["default_page_size"] == 25
+    assert out["limits"]["max_page_size"] == 200
+
+
+async def test_list_includes_fk_display(tortoise_db):
+    ann = await Author.create(name="Ann")
+    await Book.create(title="B1", author=ann)
+    out = await svc().list("models.Book", 1, 25, None, [], None, None)
+    row = out["items"][0]
+    assert row["author"] == ann.id
+    assert row["author_display"] == "Ann"
+
+
+async def test_list_null_fk_no_display(tortoise_db):
+    ann = await Author.create(name="Ann")
+    await Book.create(title="B1", author=ann, editor=None)
+    out = await svc().list("models.Book", 1, 25, None, [], None, None)
+    row = out["items"][0]
+    assert row["editor"] is None
+    assert "editor_display" not in row  # not present when null
+
+
+async def test_get_includes_fk_display(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bk = await Book.create(title="B1", author=ann)
+    row = await svc().get("models.Book", str(bk.id), None)
+    assert row["author_display"] == "Ann"
+
+
+async def test_batch_display_two_rows(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bob = await Author.create(name="Bob")
+    await Book.create(title="B1", author=ann)
+    await Book.create(title="B2", author=bob)
+    out = await svc().list("models.Book", 1, 25, "title", [], None, None)
+    displays = [r["author_display"] for r in out["items"]]
+    assert displays == ["Ann", "Bob"]
+
+
+async def test_filter_by_author_name(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bob = await Author.create(name="Bob")
+    await Book.create(title="B1", author=ann)
+    await Book.create(title="B2", author=bob)
+    out = await svc().list("models.Book", 1, 25, None,
+                           [{"field": "author.name", "op": "icontains", "value": "ann"}],
+                           None, None)
+    assert out["total"] == 1
+    assert out["items"][0]["title"] == "B1"
+
+
+async def test_sort_by_author_name(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bob = await Author.create(name="Bob")
+    await Book.create(title="B_z", author=bob)
+    await Book.create(title="B_a", author=ann)
+    out = await svc().list("models.Book", 1, 25, "author.name", [], None, None)
+    assert [r["title"] for r in out["items"]] == ["B_a", "B_z"]
+
+
+async def test_coerce_ignores_display_keys(tortoise_db):
+    ann = await Author.create(name="Ann")
+    # client sends author + stale author_display — display is ignored, author set
+    row = await svc().create("models.Book", {"title": "B1", "author": ann.id, "author_display": "OLD"}, None, None)
+    assert row["author_display"] == "Ann"  # freshly computed, not "OLD"
+
+
+async def test_create_returns_display(tortoise_db):
+    ann = await Author.create(name="Ann")
+    row = await svc().create("models.Book", {"title": "B1", "author": ann.id}, None, None)
+    assert row["author"] == ann.id
+    assert row["author_display"] == "Ann"
+
+
+async def test_update_returns_display(tortoise_db):
+    ann = await Author.create(name="Ann")
+    bob = await Author.create(name="Bob")
+    bk = await Book.create(title="B1", author=ann)
+    row = await svc().update("models.Book", str(bk.id), {"author": bob.id}, None, None)
+    assert row["author"] == bob.id
+    assert row["author_display"] == "Bob"
+
+
+async def test_related_returns_display(tortoise_db):
+    ann = await Author.create(name="Ann")
+    await Book.create(title="B1", author=ann)
+    out = await svc().related("models.Author", str(ann.id), "books", 1, 25, None)
+    # Book row should have its own author display
+    assert out["items"][0]["author_display"] == "Ann"

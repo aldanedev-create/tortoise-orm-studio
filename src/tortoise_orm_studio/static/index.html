@@ -8,6 +8,10 @@
 <script src="static/widgets.js" defer></script>
 <script src="static/filters.js" defer></script>
 <script src="static/pickers.js" defer></script>
+<script src="static/toasts.js" defer></script>
+<script src="static/playground.js" defer></script>
+<script src="static/er.js" defer></script>
+<script src="static/migrations.js" defer></script>
 <script src="static/app.js" defer></script>
 <script src="static/alpine.min.js" defer></script>
 </head>
@@ -18,13 +22,31 @@
     </template>
   </aside>
   <main>
-    <p class="warn" x-show="hasError" x-text="error"></p>
+    <header class="topbar">
+      <nav class="view-switch">
+        <button @click="viewList()" :class="viewClass('list')">List</button>
+        <button @click="openPlayground()" :class="viewClass('playground')">Playground</button>
+        <button @click="openEr()" :class="viewClass('er')">ER Diagram</button>
+        <button @click="openMigrations()" :class="viewClass('migrations')">Migrations</button>
+      </nav>
+      <label x-show="showConnection">
+        <span>Connection</span>
+        <select x-model="connection" @change="connectionChanged">
+          <option value="">(default)</option>
+          <template x-for="c in connections" :key="c">
+            <option :value="c" x-text="c"></option>
+          </template>
+        </select>
+      </label>
+    </header>
+
     <section x-show="isList">
       <div class="bar">
         <input placeholder="search (Enter)" x-model="search" @keydown.enter="doSearch">
         <span class="mut" x-text="countLabel"></span>
         <button x-show="canWrite" @click="newRow">New</button>
       </div>
+
       <div class="filters-bar">
         <template x-for="(f, i) in filters" :key="i">
           <span class="chip">
@@ -35,9 +57,10 @@
         <button type="button" @click="toggleAddFilter" x-text="showAddFilter ? 'Cancel' : '+ Filter'"></button>
         <button type="button" x-show="hasFilters" @click="clearFilters">Clear</button>
       </div>
+
       <div class="add-filter" x-show="showAddFilter">
         <select x-model="draftField" @change="onDraftFieldChange">
-          <template x-for="f in filterFields" :key="f.name">
+          <template x-for="f in filterableFields" :key="f.name">
             <option :value="f.name" x-text="f.name"></option>
           </template>
         </select>
@@ -46,11 +69,17 @@
             <option :value="op" x-text="op"></option>
           </template>
         </select>
-        <input x-show="draftNeedsValue" x-model="draftValue"
-               placeholder="value" @keydown.enter="addFilter">
+        <input x-show="draftNeedsValue" x-model="draftValue" placeholder="value" @keydown.enter="addFilter">
         <button type="button" @click="addFilter">Add</button>
         <span class="widget-error" x-text="draftError"></span>
       </div>
+
+      <div class="bulk-bar" x-show="hasSelection">
+        <span x-text="selectedCount + ' selected'"></span>
+        <button @click="bulkDelete">Delete selected</button>
+        <button @click="clearSelection">Clear</button>
+      </div>
+
       <details class="colchooser">
         <summary>Columns</summary>
         <div class="colchooser-list">
@@ -62,8 +91,14 @@
           </template>
         </div>
       </details>
+
       <table>
         <thead><tr>
+          <template x-if="canWrite">
+            <th class="bulk-cell">
+              <input type="checkbox" :checked="allVisibleSelected" @change="toggleSelectAll">
+            </th>
+          </template>
           <template x-for="c in cols" :key="c">
             <th x-text="head(c)" @click="sortBy(c)"></th>
           </template>
@@ -71,6 +106,13 @@
         <tbody>
           <template x-for="row in rows" :key="row._pk">
             <tr class="row" @click="openRow(row)">
+              <template x-if="canWrite">
+                <td class="bulk-cell" @click.stop>
+                  <input type="checkbox"
+                         :checked="!!selectedPks[String(row._pk)]"
+                         @change="toggleSelect(row._pk)">
+                </td>
+              </template>
               <template x-for="c in cols" :key="c">
                 <td x-text="cell(row, c)"></td>
               </template>
@@ -84,6 +126,7 @@
         <button @click="next" :disabled="atLast">Next</button>
       </div>
     </section>
+
     <section x-show="isDetail">
       <div class="bar">
         <button @click="back">Back</button>
@@ -113,6 +156,61 @@
           <button type="button" @click="openM2mPicker('remove')">Remove</button>
         </div>
       </div>
+    </section>
+
+    <!-- v0.3.0 panels -->
+    <section x-show="isPlayground">
+      <div class="panel-header">
+        <h3>Query Playground</h3>
+        <p class="mut">Preview the Python call and generated SQL for a filter/sort combination.</p>
+      </div>
+      <div class="playground-form">
+        <label>
+          <span>Model</span>
+          <select x-model="playgroundModel">
+            <template x-for="m in models" :key="m.key">
+              <option :value="m.key" x-text="m.key"></option>
+            </template>
+          </select>
+        </label>
+        <label class="full">
+          <span>Filters (JSON)</span>
+          <textarea x-model="playgroundFilters" rows="3" placeholder='[{"field":"age","op":"gte","value":18}]'></textarea>
+        </label>
+        <label>
+          <span>Search</span>
+          <input x-model="playgroundSearch" placeholder="(optional)">
+        </label>
+        <label>
+          <span>Sort</span>
+          <input x-model="playgroundSort" placeholder="-created_at,name">
+        </label>
+        <label>
+          <span>Limit</span>
+          <input type="number" x-model="playgroundLimit" min="1" max="200">
+        </label>
+        <div class="full">
+          <button type="button" @click="runPlayground">Run Preview</button>
+          <span class="widget-error" x-text="playgroundError"></span>
+        </div>
+      </div>
+      <div x-ref="playgroundBody" class="playground-body"></div>
+    </section>
+
+    <section x-show="isEr">
+      <div class="panel-header">
+        <h3>ER Diagram</h3>
+        <p class="mut">Mermaid <code>erDiagram</code> text for all registered models.</p>
+      </div>
+      <div x-ref="erBody" class="er-body"></div>
+    </section>
+
+    <section x-show="isMigrations">
+      <div class="panel-header">
+        <h3>Migrations</h3>
+        <p class="mut">Applied and pending Aerich migrations for the current connection.</p>
+      </div>
+      <div x-ref="migrationsBody" class="migrations-body"></div>
     </section>
   </main>
 </body>

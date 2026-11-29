@@ -270,3 +270,37 @@ class TestHeaders:
         r = await handler_ro.handle(make(path="/static/pickers.js"))
         assert r.status == 200
         assert "javascript" in r.headers["content-type"]
+
+    async def test_toasts_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/toasts.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]
+
+    async def test_migrations_response_shape(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/migrations"))
+        assert r.status == 200
+        data = json.loads(r.body)
+        for key in ("available", "applied", "pending", "migrations_dir", "connection"):
+            assert key in data, f"missing key: {key}"
+
+    async def test_migrations_response_shape(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/migrations"))
+        assert r.status == 200
+        data = json.loads(r.body)
+        for key in ("available", "applied", "pending", "migrations_dir", "connection"):
+            assert key in data, f"missing key: {key}"
+
+    async def test_playground_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/playground.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]
+
+    async def test_er_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/er.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]
+
+    async def test_migrations_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/migrations.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]
