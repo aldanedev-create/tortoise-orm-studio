@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -36,7 +36,7 @@ function loadNoDOM(filename) {
  */
 function loadWithDOM(filename, html, options) {
   const { JSDOM } = require("jsdom");
-  const dom = new JSDOM(html || "<!doctype html><html><body></body></html>");
+  const dom = new JSDOM(html || "<!doctype html><html><body></body></html>", { url: "http://localhost/studio/" });
   const source = fs.readFileSync(path.join(STATIC, filename), "utf8");
   const ctx = {
     window: dom.window,

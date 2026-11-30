@@ -111,3 +111,53 @@ type PreviewResult = { code: string; sql: string | null };
 type PlaygroundAPI = { render: (result: PreviewResult | null) => HTMLElement };
 type ErAPI = { render: (mermaid: string | null) => HTMLElement };
 type MigrationsAPI = { render: (info: MigrationsInfo | null) => HTMLElement };
+
+// ─── v0.3.1 audit + saved views ───
+
+type AuditEntry = {
+  id: number;
+  action: string;
+  model: string;
+  pk: string | null;
+  before: unknown | null;
+  after: unknown | null;
+  actor: string | null;
+  at: string;
+};
+
+type AuditInfo = {
+  available: boolean;
+  items: AuditEntry[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+type AuditAPI = {
+  render: (info: AuditInfo | null, opts?: { onPageChange?: (page: number) => void }) => HTMLElement;
+};
+
+type SavedView = {
+  name: string;
+  model: string;
+  filters: FilterPredicate[];
+  sort: string;
+  search: string;
+  cols: string[];
+  allCols: string[];
+  hiddenCols: Record<string, boolean>;
+  savedAt: string;
+};
+
+type SavedViews = Record<string, SavedView>;
+
+type ViewsAPI = {
+  load: () => SavedViews;
+  save: (views: SavedViews) => void;
+  remove: (name: string) => void;
+  serialize: (state: {
+    name: string; current: string; filters: FilterPredicate[];
+    sort: string; search: string; cols: string[];
+    allCols: string[]; hiddenCols: Record<string, boolean>;
+  }) => SavedView;
+};

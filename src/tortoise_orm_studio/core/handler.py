@@ -30,6 +30,8 @@ ASSETS = {   # whitelist: only these files are ever served
     "/static/playground.js": ("playground.js", "text/javascript; charset=utf-8"),
     "/static/er.js": ("er.js", "text/javascript; charset=utf-8"),
     "/static/migrations.js": ("migrations.js", "text/javascript; charset=utf-8"),
+    "/static/audit.js": ("audit.js", "text/javascript; charset=utf-8"),
+    "/static/views.js": ("views.js", "text/javascript; charset=utf-8"),
     "/static/app.css": ("app.css", "text/css; charset=utf-8"),
     "/static/alpine.min.js": ("alpine.min.js", "text/javascript; charset=utf-8"),
 }
@@ -41,6 +43,7 @@ ROUTES = [
     ("GET", r"/api/er", "er"),
     ("GET", r"/api/connections", "connections"),
     ("GET", r"/api/migrations", "migrations"),
+    ("GET", r"/api/audit", "audit_log"),
     ("POST", r"/api/query/preview", "preview"),
     ("GET", rf"/api/models/{M}", "list"),
     ("POST", rf"/api/models/{M}", "create"),
@@ -139,6 +142,18 @@ class StudioHandler:
 
     async def r_migrations(self, req):
         return json_response(await self.service.migrations())
+
+    async def r_audit_log(self, req):
+        return json_response(await self.service.audit_log(
+            page=int(req.q("page", "1")),
+            limit=int(req.q("limit") or 0) or None,
+            model=req.q("model"),
+            action=req.q("action"),
+            actor=req.q("actor"),
+            since=req.q("since"),
+            until=req.q("until"),
+            conn=req.q("connection"),
+        ))
 
     async def r_preview(self, req):
         b = req.json()

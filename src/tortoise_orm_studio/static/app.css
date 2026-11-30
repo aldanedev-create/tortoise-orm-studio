@@ -144,3 +144,53 @@ textarea{width:100%;height:260px;box-sizing:border-box;font:12px ui-monospace,mo
 .migrations-table.pending td{color:#92400e}
 h4.pending{color:#92400e}
 @media(prefers-color-scheme:dark){.migrations-table.pending td,h4.pending{color:#fbbf24}}
+
+/* v0.3.1 — saved views dropdown */
+.views-wrap{position:relative}
+.views-toggle{padding:4px 10px;border:1px solid var(--line);background:var(--bg);color:inherit;border-radius:4px;cursor:pointer;font:inherit;font-size:13px}
+.views-toggle:hover{border-color:var(--mut)}
+.views-menu{position:absolute;top:100%;right:0;margin-top:4px;background:var(--bg);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.15);min-width:220px;padding:6px;z-index:1000}
+.views-menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.views-menu button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 10px;border-radius:4px;cursor:pointer;font:inherit;font-size:13px}
+.views-menu button:hover{background:var(--line)}
+.views-item{display:flex;align-items:center}
+.views-item .views-load{flex:1}
+.views-item .views-delete{flex:0 0 auto;width:24px;text-align:center;color:var(--mut);padding:6px 0}
+.views-item .views-delete:hover{color:var(--warn);background:none}
+.views-save{font-weight:600}
+
+/* v0.3.1 — audit panel */
+.audit-filters{display:flex;gap:8px;align-items:end;margin-bottom:12px;flex-wrap:wrap;padding:10px;border:1px solid var(--line);border-radius:6px}
+.audit-filters label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+.audit-filters input,.audit-filters select{padding:5px 8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;font:inherit;font-size:13px}
+.audit-filters button{padding:6px 12px;border:1px solid var(--line);background:var(--bg);color:inherit;border-radius:4px;cursor:pointer;font:inherit;font-size:13px}
+.audit-filters button:hover{background:var(--line)}
+.audit-table{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:12px}
+.audit-table th{text-align:left;padding:6px 10px;background:var(--line);font-weight:600;color:var(--mut);font-size:12px}
+.audit-table td{padding:5px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.audit-table .audit-at{font-family:ui-monospace,monospace;font-size:11px;color:var(--mut);white-space:nowrap}
+.audit-table .audit-pk{font-family:ui-monospace,monospace;font-size:12px}
+.audit-action{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.audit-action-create{background:#dcfce7;color:#166534}
+.audit-action-update{background:#fef3c7;color:#92400e}
+.audit-action-delete{background:#fee2e2;color:#991b1b}
+.audit-action-m2m_add,.audit-action-m2m_remove{background:#dbeafe;color:#1e40af}
+@media(prefers-color-scheme:dark){
+  .audit-action-create{background:#064e3b;color:#a7f3d0}
+  .audit-action-update{background:#78350f;color:#fde68a}
+  .audit-action-delete{background:#7f1d1d;color:#fecaca}
+  .audit-action-m2m_add,.audit-action-m2m_remove{background:#1e3a8a;color:#dbeafe}
+}
+.audit-expand-cell{width:32px;text-align:center}
+.audit-expand{background:none;border:0;color:var(--mut);cursor:pointer;padding:0 4px;font-size:14px}
+.audit-expand:hover{color:var(--fg)}
+.audit-detail td{padding:0;border-bottom:1px solid var(--line);background:rgba(0,0,0,.02)}
+@media(prefers-color-scheme:dark){.audit-detail td{background:rgba(255,255,255,.03)}}
+.audit-details{display:flex;gap:16px;padding:12px;flex-wrap:wrap}
+.audit-col{flex:1;min-width:240px}
+.audit-col h5{margin:0 0 6px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.audit-json{margin:0;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:4px;font:11px ui-monospace,monospace;overflow:auto;max-height:240px;white-space:pre-wrap;word-break:break-word}
+.audit-footer{display:flex;align-items:center;gap:12px;justify-content:flex-end;font-size:12px}
+.audit-footer button{padding:4px 10px;border:1px solid var(--line);background:var(--bg);color:inherit;border-radius:4px;cursor:pointer;font:inherit;font-size:12px}
+.audit-footer button:disabled{opacity:.5;cursor:not-allowed}
+.audit-hint{font-size:11px}

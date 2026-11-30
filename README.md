@@ -21,7 +21,14 @@ If a browser extension (password manager, form filler, accessibility tool,
 Grammarly, etc.) tries to inject inline handlers into the page, Chrome
 logs a CSP violation naming ``contentscript.js``, ``content.js``,
 ``inject.js``, or a ``chrome-extension://`` URL. That is the CSP correctly
-refusing third-party code — not a bug in tortoise-orm-studio.
+refusing third-party code ï¿½ not a bug in tortoise-orm-studio.
 
 To verify, open the page in an incognito window (extensions disabled).
 The messages disappear.
+
+
+## v0.3.0 known limitations
+- ER diagram is Mermaid text only; rendered diagram ships in v0.3.1
+- Playground previews filters/sort/search but does not execute queries â€” it's a code+SQL preview only
+- Migrations panel requires aerich; without it, shows a hint to install
+- Playground filters are raw JSON; the filter-builder UI from the list view doesn't apply here

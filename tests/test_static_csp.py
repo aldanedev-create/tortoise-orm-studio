@@ -28,6 +28,8 @@ JS = [
     STATIC / "playground.js",
     STATIC / "er.js",
     STATIC / "migrations.js",
+    STATIC / "audit.js",
+    STATIC / "views.js",
 ]
 
 

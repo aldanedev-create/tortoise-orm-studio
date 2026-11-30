@@ -210,6 +210,58 @@ class StudioService:
             sql = None
         return {"code": code, "sql": sql}
 
+    # ---------- audit log
+    async def audit_log(self, page: int, limit: Optional[int],
+                        model: Optional[str], action: Optional[str], actor: Optional[str],
+                        since: Optional[str], until: Optional[str],
+                        conn: Optional[str]) -> Dict[str, Any]:
+        """Read the audit log. Returns ``available: false`` if the model isn't registered."""
+        from .audit import StudioAudit
+        from .serializers import from_json as _fj
+
+        limit = min(max(int(limit or self.config.default_page_size), 1), self.config.max_page_size)
+        page = max(int(page), 1)
+
+        try:
+            qs = StudioAudit.all()
+            if conn:
+                qs = qs.using_db(self._db(conn))
+            if model:
+                qs = qs.filter(model=model)
+            if action:
+                qs = qs.filter(action=action)
+            if actor:
+                qs = qs.filter(actor=actor)
+            if since:
+                qs = qs.filter(at__gte=_fj("datetime", since))
+            if until:
+                qs = qs.filter(at__lte=_fj("datetime", until))
+            total = await qs.count()
+            objs = await qs.order_by("-at").offset((page - 1) * limit).limit(limit)
+        except Exception:
+            # Model not registered, table doesn't exist, or DB down
+            return {"available": False, "items": [], "total": 0, "page": page, "limit": limit}
+
+        return {
+            "available": True,
+            "items": [self._audit_row(o) for o in objs],
+            "total": total,
+            "page": page,
+            "limit": limit,
+        }
+
+    def _audit_row(self, o: Any) -> Dict[str, Any]:
+        return {
+            "id": o.id,
+            "action": o.action,
+            "model": o.model,
+            "pk": o.object_pk,          # user-facing "pk"; ORM field renamed to avoid .pk alias
+            "before": o.before,
+            "after": o.after,
+            "actor": o.actor,
+            "at": to_json(o.at),
+        }
+
     # ---------- writes
     def _display_suffixes(self, desc: Dict[str, Any]) -> set:
         return {f"{f['name']}_display" for f in desc["fields"] if f["kind"] in ("fk", "o2o")}

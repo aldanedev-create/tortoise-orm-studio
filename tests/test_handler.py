@@ -304,3 +304,21 @@ class TestHeaders:
         r = await handler_ro.handle(make(path="/static/migrations.js"))
         assert r.status == 200
         assert "javascript" in r.headers["content-type"]
+
+    async def test_audit_endpoint_available_false(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/audit"))
+        assert r.status == 200
+        data = json.loads(r.body)
+        assert data["available"] is False
+        assert data["items"] == []
+        assert data["total"] == 0
+
+    async def test_audit_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/audit.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]
+
+    async def test_views_js_served(self, handler_ro):
+        r = await handler_ro.handle(make(path="/static/views.js"))
+        assert r.status == 200
+        assert "javascript" in r.headers["content-type"]

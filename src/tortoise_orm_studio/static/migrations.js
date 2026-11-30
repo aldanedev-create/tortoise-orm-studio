@@ -1,4 +1,4 @@
-﻿// @ts-check
+// @ts-check
 /**
  * Renders the migration panel from GET /api/migrations.
  *
@@ -14,7 +14,7 @@
   /**
    * @template {keyof HTMLElementTagNameMap} K
    * @param {K} tag
-   * @param {Record<string, any>} props
+   * @param {Record<string, any>} [props]
    * @param {Array<Node|string>} [children]
    * @returns {HTMLElementTagNameMap[K]}
    */

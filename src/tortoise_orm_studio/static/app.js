@@ -51,6 +51,15 @@ document.addEventListener("alpine:init", () => {
     playgroundLimit: 50,
     playgroundError: "",
 
+    // v0.3.1 — audit panel
+    auditPage: 1,
+    auditLimit: 50,
+    auditFilters: /** @type {{action:string,model:string,actor:string}} */ ({ action: "", model: "", actor: "" }),
+
+    // v0.3.1 — saved views
+    viewsOpen: false,
+    savedViews: /** @type {SavedViews} */ ({}),
+
     // ---- derived
     get isList() { return this.view === "list"; },
     get isDetail() { return this.view === "detail"; },
@@ -61,6 +70,9 @@ document.addEventListener("alpine:init", () => {
     get isPlayground() { return this.view === "playground"; },
     get isEr() { return this.view === "er"; },
     get isMigrations() { return this.view === "migrations"; },
+    get isAudit() { return this.view === "audit"; },
+    get hasSavedViews() { return Object.keys(this.savedViews).length > 0; },
+    get savedViewNames() { return Object.keys(this.savedViews).sort(); },
     get atFirst() { return this.page <= 1; },
     get atLast() { return this.page >= this.pages; },
     get pages() { return Math.max(1, Math.ceil(this.total / this.limit)); },
@@ -297,6 +309,8 @@ document.addEventListener("alpine:init", () => {
         this.schema = s;
         this.models = s ? s.models : [];
         this.connections = (s && s.connections) || [];
+        const V = /** @type {ViewsAPI} */ (/** @type {any} */ (window).StudioViews);
+        this.savedViews = V ? V.load() : {};
         if (this.models.length) await this.pick(this.models[0].key);
       } catch (e) {
         this.toastError(e instanceof Error ? e.message : String(e));
@@ -498,6 +512,94 @@ document.addEventListener("alpine:init", () => {
           if (M) container.appendChild(M.render(info));
         }
       });
+    },
+
+    // ---- v0.3.1 audit panel
+    async openAudit() {
+      this.view = "audit";
+      this.auditPage = 1;
+      await this.loadAudit();
+    },
+    async loadAudit() {
+      await this.guard(async () => {
+        const qs = new URLSearchParams({
+          page: String(this.auditPage),
+          limit: String(this.auditLimit),
+        });
+        const f = this.auditFilters;
+        if (f.action) qs.set("action", f.action);
+        if (f.model) qs.set("model", f.model);
+        if (f.actor) qs.set("actor", f.actor);
+        const info = await this.api("audit?" + qs.toString());
+        const container = /** @type {any} */ (this).$refs.auditBody;
+        if (container) {
+          container.innerHTML = "";
+          const A = /** @type {AuditAPI} */ (/** @type {any} */ (window).StudioAudit);
+          if (A) {
+            container.appendChild(A.render(info, {
+              onPageChange: (p) => { this.auditPage = p; this.loadAudit(); },
+            }));
+          }
+        }
+      });
+    },
+    async applyAuditFilters() {
+      this.auditPage = 1;
+      await this.loadAudit();
+    },
+    async clearAuditFilters() {
+      this.auditFilters = { action: "", model: "", actor: "" };
+      this.auditPage = 1;
+      await this.loadAudit();
+    },
+
+    // ---- v0.3.1 saved views
+    viewsToggle() { this.viewsOpen = !this.viewsOpen; },
+    saveCurrentView() {
+      if (!this.current) { this.toastError("No model selected"); return; }
+      const name = (prompt("Save view as (existing names overwrite):") || "").trim();
+      if (!name) return;
+      const V = /** @type {ViewsAPI} */ (/** @type {any} */ (window).StudioViews);
+      if (!V) { this.toastError("views.js not loaded"); return; }
+      const view = V.serialize({
+        name: name,
+        current: this.current,
+        filters: this.filters,
+        sort: this.sort,
+        search: this.search,
+        cols: this.cols,
+        allCols: this.allCols,
+        hiddenCols: this.hiddenCols,
+      });
+      const all = V.load();
+      all[name] = view;
+      V.save(all);
+      this.savedViews = all;
+      this.viewsOpen = false;
+      this.toastSuccess("Saved view: " + name);
+    },
+    async loadView(name) {
+      const view = this.savedViews[name];
+      if (!view) return;
+      this.viewsOpen = false;
+      this.current = view.model;
+      this.filters = view.filters.slice();
+      this.sort = view.sort;
+      this.search = view.search;
+      this.allCols = view.allCols.slice();
+      this.hiddenCols = { ...(view.hiddenCols || {}) };
+      this.cols = view.cols.slice();
+      this.page = 1;
+      this.selectedPks = {};
+      this.view = "list";
+      await this.load();
+    },
+    deleteView(name) {
+      const V = /** @type {ViewsAPI} */ (/** @type {any} */ (window).StudioViews);
+      if (!V) return;
+      V.remove(name);
+      this.savedViews = V.load();
+      this.toastSuccess("Deleted view: " + name);
     },
   }));
 });

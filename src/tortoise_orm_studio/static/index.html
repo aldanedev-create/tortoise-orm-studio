@@ -12,6 +12,8 @@
 <script src="static/playground.js" defer></script>
 <script src="static/er.js" defer></script>
 <script src="static/migrations.js" defer></script>
+<script src="static/audit.js" defer></script>
+<script src="static/views.js" defer></script>
 <script src="static/app.js" defer></script>
 <script src="static/alpine.min.js" defer></script>
 </head>
@@ -28,7 +30,25 @@
         <button @click="openPlayground()" :class="viewClass('playground')">Playground</button>
         <button @click="openEr()" :class="viewClass('er')">ER Diagram</button>
         <button @click="openMigrations()" :class="viewClass('migrations')">Migrations</button>
+        <button @click="openAudit()" :class="viewClass('audit')">Audit</button>
       </nav>
+      <div class="views-wrap">
+        <button type="button" class="views-toggle" @click="viewsToggle">
+          Saved Views <span x-show="hasSavedViews" x-text="'(' + savedViewNames.length + ')'"></span>
+        </button>
+        <div class="views-menu" x-show="viewsOpen" @click.outside="viewsOpen = false">
+          <button type="button" class="views-save" @click="saveCurrentView">Save current…</button>
+          <template x-if="hasSavedViews">
+            <hr>
+          </template>
+          <template x-for="n in savedViewNames" :key="n">
+            <div class="views-item">
+              <button type="button" class="views-load" @click="loadView(n)" x-text="n"></button>
+              <button type="button" class="views-delete" @click.stop="deleteView(n)" aria-label="Delete view">×</button>
+            </div>
+          </template>
+        </div>
+      </div>
       <label x-show="showConnection">
         <span>Connection</span>
         <select x-model="connection" @change="connectionChanged">
@@ -46,7 +66,6 @@
         <span class="mut" x-text="countLabel"></span>
         <button x-show="canWrite" @click="newRow">New</button>
       </div>
-
       <div class="filters-bar">
         <template x-for="(f, i) in filters" :key="i">
           <span class="chip">
@@ -57,7 +76,6 @@
         <button type="button" @click="toggleAddFilter" x-text="showAddFilter ? 'Cancel' : '+ Filter'"></button>
         <button type="button" x-show="hasFilters" @click="clearFilters">Clear</button>
       </div>
-
       <div class="add-filter" x-show="showAddFilter">
         <select x-model="draftField" @change="onDraftFieldChange">
           <template x-for="f in filterableFields" :key="f.name">
@@ -73,13 +91,11 @@
         <button type="button" @click="addFilter">Add</button>
         <span class="widget-error" x-text="draftError"></span>
       </div>
-
       <div class="bulk-bar" x-show="hasSelection">
         <span x-text="selectedCount + ' selected'"></span>
         <button @click="bulkDelete">Delete selected</button>
         <button @click="clearSelection">Clear</button>
       </div>
-
       <details class="colchooser">
         <summary>Columns</summary>
         <div class="colchooser-list">
@@ -91,7 +107,6 @@
           </template>
         </div>
       </details>
-
       <table>
         <thead><tr>
           <template x-if="canWrite">
@@ -108,9 +123,7 @@
             <tr class="row" @click="openRow(row)">
               <template x-if="canWrite">
                 <td class="bulk-cell" @click.stop>
-                  <input type="checkbox"
-                         :checked="!!selectedPks[String(row._pk)]"
-                         @change="toggleSelect(row._pk)">
+                  <input type="checkbox" :checked="!!selectedPks[String(row._pk)]" @change="toggleSelect(row._pk)">
                 </td>
               </template>
               <template x-for="c in cols" :key="c">
@@ -158,7 +171,6 @@
       </div>
     </section>
 
-    <!-- v0.3.0 panels -->
     <section x-show="isPlayground">
       <div class="panel-header">
         <h3>Query Playground</h3>
@@ -177,18 +189,9 @@
           <span>Filters (JSON)</span>
           <textarea x-model="playgroundFilters" rows="3" placeholder='[{"field":"age","op":"gte","value":18}]'></textarea>
         </label>
-        <label>
-          <span>Search</span>
-          <input x-model="playgroundSearch" placeholder="(optional)">
-        </label>
-        <label>
-          <span>Sort</span>
-          <input x-model="playgroundSort" placeholder="-created_at,name">
-        </label>
-        <label>
-          <span>Limit</span>
-          <input type="number" x-model="playgroundLimit" min="1" max="200">
-        </label>
+        <label><span>Search</span><input x-model="playgroundSearch" placeholder="(optional)"></label>
+        <label><span>Sort</span><input x-model="playgroundSort" placeholder="-created_at,name"></label>
+        <label><span>Limit</span><input type="number" x-model="playgroundLimit" min="1" max="200"></label>
         <div class="full">
           <button type="button" @click="runPlayground">Run Preview</button>
           <span class="widget-error" x-text="playgroundError"></span>
@@ -211,6 +214,30 @@
         <p class="mut">Applied and pending Aerich migrations for the current connection.</p>
       </div>
       <div x-ref="migrationsBody" class="migrations-body"></div>
+    </section>
+
+    <section x-show="isAudit">
+      <div class="panel-header">
+        <h3>Audit Log</h3>
+        <p class="mut">Every create / update / delete recorded by the audit hook.</p>
+      </div>
+      <div class="audit-filters">
+        <label><span>Action</span>
+          <select x-model="auditFilters.action">
+            <option value="">(any)</option>
+            <option value="create">create</option>
+            <option value="update">update</option>
+            <option value="delete">delete</option>
+            <option value="m2m_add">m2m_add</option>
+            <option value="m2m_remove">m2m_remove</option>
+          </select>
+        </label>
+        <label><span>Model</span><input x-model="auditFilters.model" placeholder="models.Author"></label>
+        <label><span>Actor</span><input x-model="auditFilters.actor" placeholder="alice"></label>
+        <button type="button" @click="applyAuditFilters">Apply</button>
+        <button type="button" @click="clearAuditFilters">Clear</button>
+      </div>
+      <div x-ref="auditBody" class="audit-body"></div>
     </section>
   </main>
 </body>
