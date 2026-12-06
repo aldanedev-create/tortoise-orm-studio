@@ -1,21 +1,49 @@
 # tortoise-orm-studio
 
-A browser-based data viewer and editor for Tortoise ORM (think Prisma Studio). Unofficial; not affiliated with Tortoise ORM or Prisma.
+A browser-based data viewer and editor for [Tortoise ORM](https://tortoise.github.io/) (think Prisma Studio). Unofficial; not affiliated with Tortoise ORM or Prisma.
 
+[![PyPI](https://img.shields.io/pypi/v/tortoise-orm-studio.svg)](https://pypi.org/project/tortoise-orm-studio/)
+[![Python](https://img.shields.io/pypi/pyversions/tortoise-orm-studio.svg)](https://pypi.org/project/tortoise-orm-studio/)
 [![CI](https://github.com/aldanedev-create/tortoise-orm-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aldanedev-create/tortoise-orm-studio/actions/workflows/ci.yml)
 [![Docs](https://github.com/aldanedev-create/tortoise-orm-studio/actions/workflows/docs.yml/badge.svg)](https://aldanedev-create.github.io/tortoise-orm-studio/)
-[![PyPI](https://img.shields.io/badge/pypi-1.0.0-blue.svg)](https://pypi.org/project/tortoise-orm-studio/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/LICENSE)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/list-dark.png">
-  <img src="https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/list-light.png" alt="The tortoise-orm-studio list view showing a filterable table of authors">
-</picture>
+![tortoise-orm-studio demo: search, detail drawer, switching models, ER diagram, query playground and dark mode](https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/demo.gif)
 
-## 60-second quick start
+## Install from PyPI
 
 ```bash
-pip install -e ".[fastapi,cli]"
+pip install tortoise-orm-studio
+```
+
+Add an extra for your framework, or `cli` for the standalone server:
+
+```bash
+pip install "tortoise-orm-studio[cli]"        # standalone server (uvicorn)
+pip install "tortoise-orm-studio[fastapi]"    # or: starlette, litestar, aiohttp, sanic, quart, django
+```
+
+Requires Python 3.9+ and Tortoise ORM 0.21 to 1.x.
+
+### Run it against your own models
+
+With the `cli` extra installed, point Studio at your `TORTOISE_ORM` config dict:
+
+```bash
+tortoise-orm-studio --config settings.TORTOISE_ORM
+# http://127.0.0.1:5555  (read-only by default)
+```
+
+Add `--write` to enable create, edit and delete. Binding to a non-local host requires `--password`. See the [CLI reference](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/reference/cli.md).
+
+## Clone and try the demo
+
+Want to see it with sample data first? Clone the repo and run the dev server:
+
+```bash
+git clone https://github.com/aldanedev-create/tortoise-orm-studio.git
+cd tortoise-orm-studio
+pip install -e ".[fastapi,cli]" aiosqlite
 python examples/dev_server.py --fresh
 # http://127.0.0.1:8000/studio/   login: admin / change-me
 ```
