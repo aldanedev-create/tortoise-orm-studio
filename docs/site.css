@@ -32,6 +32,10 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; 
 .topbar-spacer { flex:1 }
 .icon-btn, .menu-btn { display:inline-flex; align-items:center; justify-content:center; min-width:36px; height:36px; border:1px solid var(--line); background:var(--bg); border-radius:8px }
 .icon-btn svg, .menu-btn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round }
+/* The GitHub mark is a solid shape, not a line icon: fill it, do not stroke it. */
+a.icon-btn { color:var(--fg) }
+a.icon-btn:hover { text-decoration:none; background:var(--soft) }
+.icon-btn svg.gh { fill:currentColor; stroke:none }
 .menu-btn { display:none }
 .search-btn { display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; border:1px solid var(--line); background:var(--soft); border-radius:8px; color:var(--mut) }
 .search-btn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2 }
