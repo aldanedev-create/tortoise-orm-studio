@@ -1,5 +1,11 @@
 # tortoise-orm-studio
 
+<div align="center">
+  <a href="https://aldanedev-create.github.io/tortoise-orm-studio/#/">
+    <img src="https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/assets/favicon.svg" alt=" tortoise-orm-studio logo" width="200">
+  </a>
+  </div>
+
 A browser-based data viewer and editor for [Tortoise ORM](https://tortoise.github.io/) (think Prisma Studio). Unofficial; not affiliated with Tortoise ORM or Prisma.
 
 [![PyPI](https://img.shields.io/pypi/v/tortoise-orm-studio.svg)](https://pypi.org/project/tortoise-orm-studio/)
@@ -107,6 +113,7 @@ A copy-to-clipboard setup block that tells an agent how to install, mount, secur
 ## Links
 
 - [Documentation](https://aldanedev-create.github.io/tortoise-orm-studio/) — also browsable as plain Markdown in [`docs/`](https://github.com/aldanedev-create/tortoise-orm-studio/tree/main/docs)
+-[doc-site](https://aldanedev-create.github.io/tortoise-orm-studio/#/) doc website for tortoise-orm-studio
 - [Changelog](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/CHANGELOG.md) · [Security model](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/reference/security.md) · [Stability policy](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/reference/stability.md)
 - [Contributing](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/project/contributing.md) · [Troubleshooting](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/project/troubleshooting.md) · [FAQ](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/project/faq.md)
 
