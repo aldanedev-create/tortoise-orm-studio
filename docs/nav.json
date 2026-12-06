@@ -1,0 +1,193 @@
+{
+  "home": {
+    "slug": "index",
+    "title": "Overview",
+    "file": "index.md"
+  },
+  "sections": [
+    {
+      "title": "Getting started",
+      "slug": "getting-started",
+      "pages": [
+        {
+          "slug": "introduction",
+          "title": "Introduction",
+          "file": "getting-started/introduction.md"
+        },
+        {
+          "slug": "quickstart",
+          "title": "Quickstart",
+          "file": "getting-started/quickstart.md"
+        },
+        {
+          "slug": "installation",
+          "title": "Installation",
+          "file": "getting-started/installation.md"
+        },
+        {
+          "slug": "concepts",
+          "title": "Core concepts",
+          "file": "getting-started/concepts.md"
+        }
+      ]
+    },
+    {
+      "title": "Guides",
+      "slug": "guides",
+      "pages": [
+        {
+          "slug": "frameworks",
+          "title": "Framework mounting",
+          "file": "guides/frameworks.md"
+        },
+        {
+          "slug": "other-frameworks",
+          "title": "Wrapping Studio for other frameworks",
+          "file": "guides/other-frameworks.md"
+        },
+        {
+          "slug": "using-the-ui",
+          "title": "Using the UI",
+          "file": "guides/using-the-ui.md"
+        },
+        {
+          "slug": "filtering-and-search",
+          "title": "Filtering and search",
+          "file": "guides/filtering-and-search.md"
+        },
+        {
+          "slug": "editing-data",
+          "title": "Editing data and batch writes",
+          "file": "guides/editing-data.md"
+        },
+        {
+          "slug": "model-options",
+          "title": "Per-model options",
+          "file": "guides/model-options.md"
+        },
+        {
+          "slug": "authentication",
+          "title": "Authentication",
+          "file": "guides/authentication.md"
+        },
+        {
+          "slug": "permissions-and-scope",
+          "title": "Permissions and row scope",
+          "file": "guides/permissions-and-scope.md"
+        },
+        {
+          "slug": "audit-log",
+          "title": "Audit log",
+          "file": "guides/audit-log.md"
+        },
+        {
+          "slug": "migrations",
+          "title": "Migrations",
+          "file": "guides/migrations.md"
+        },
+        {
+          "slug": "plugins",
+          "title": "Plugins",
+          "file": "guides/plugins.md"
+        },
+        {
+          "slug": "ai-filter",
+          "title": "AI filter hook",
+          "file": "guides/ai-filter.md"
+        },
+        {
+          "slug": "ai-agents",
+          "title": "Using with AI agents",
+          "file": "guides/ai-agents.md"
+        },
+        {
+          "slug": "localization",
+          "title": "Localization",
+          "file": "guides/localization.md"
+        },
+        {
+          "slug": "accessibility",
+          "title": "Accessibility",
+          "file": "guides/accessibility.md"
+        },
+        {
+          "slug": "production",
+          "title": "Production checklist",
+          "file": "guides/production.md"
+        }
+      ]
+    },
+    {
+      "title": "Reference",
+      "slug": "reference",
+      "pages": [
+        {
+          "slug": "configuration",
+          "title": "Configuration",
+          "file": "reference/configuration.md"
+        },
+        {
+          "slug": "http-api",
+          "title": "HTTP API",
+          "file": "reference/http-api.md"
+        },
+        {
+          "slug": "errors",
+          "title": "Error codes",
+          "file": "reference/errors.md"
+        },
+        {
+          "slug": "python-api",
+          "title": "Python API",
+          "file": "reference/python-api.md"
+        },
+        {
+          "slug": "cli",
+          "title": "CLI flags",
+          "file": "reference/cli.md"
+        },
+        {
+          "slug": "security",
+          "title": "Security model",
+          "file": "reference/security.md"
+        },
+        {
+          "slug": "stability",
+          "title": "Stability policy",
+          "file": "reference/stability.md"
+        },
+        {
+          "slug": "custom-adapters",
+          "title": "Writing a custom adapter",
+          "file": "reference/custom-adapters.md"
+        }
+      ]
+    },
+    {
+      "title": "Project",
+      "slug": "project",
+      "pages": [
+        {
+          "slug": "architecture",
+          "title": "Architecture",
+          "file": "project/architecture.md"
+        },
+        {
+          "slug": "contributing",
+          "title": "Contributing",
+          "file": "project/contributing.md"
+        },
+        {
+          "slug": "troubleshooting",
+          "title": "Troubleshooting",
+          "file": "project/troubleshooting.md"
+        },
+        {
+          "slug": "faq",
+          "title": "FAQ",
+          "file": "project/faq.md"
+        }
+      ]
+    }
+  ]
+}

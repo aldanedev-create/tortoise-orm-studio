@@ -1,117 +1,85 @@
 # tortoise-orm-studio
 
-A browser-based data viewer and editor for Tortoise ORM (think Prisma Studio). Unofficial; not affiliated
-with Tortoise ORM or Prisma.
+A browser-based data viewer and editor for Tortoise ORM (think Prisma Studio). Unofficial; not affiliated with Tortoise ORM or Prisma.
+
+[![CI](https://github.com/aldanedev-create/tortoise-orm-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aldanedev-create/tortoise-orm-studio/actions/workflows/ci.yml)
+[![Docs](https://github.com/aldanedev-create/tortoise-orm-studio/actions/workflows/docs.yml/badge.svg)](https://aldanedev-create.github.io/tortoise-orm-studio/)
+[![PyPI](https://img.shields.io/badge/pypi-1.0.0-blue.svg)](https://pypi.org/project/tortoise-orm-studio/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/LICENSE)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/list-dark.png">
+  <img src="https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/list-light.png" alt="The tortoise-orm-studio list view showing a filterable table of authors">
+</picture>
+
+## 60-second quick start
+
+```bash
+pip install -e ".[fastapi,cli]"
+python examples/dev_server.py --fresh
+# http://127.0.0.1:8000/studio/   login: admin / change-me
+```
+
+The dev server uses the sample models from `tests/models.py`. See the [quickstart](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/getting-started/quickstart.md) for the full walkthrough.
+
+## Mount in your app
 
 ```python
+from fastapi import FastAPI
 from tortoise_orm_studio import Studio, basic_auth
+
+app = FastAPI()
 studio = Studio(read_only=False, auth=basic_auth("admin", "change-me"))
 studio.mount(app, "fastapi", prefix="/studio")
 ```
 
-Standalone: `pip install "tortoise-orm-studio[cli]"` then
-`tortoise-orm-studio --config settings.TORTOISE_ORM [--write]`.
+> **Local development only.** The `basic_auth("admin", "change-me")` credentials above are a placeholder for a local demo — **never deploy this as-is**. Use real credentials (or your own auth hook), start with `read_only=True`, terminate HTTPS at a proxy, and set a unique `cursor_secret`. To reach a localhost-only Studio remotely, use an SSH tunnel rather than exposing the port. See the [Production checklist](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/production.md).
 
-Safe defaults: read-only, localhost-only, CSRF header on writes, whitelisted filters, CSV-injection guard.
+| Framework | Call |
+|---|---|
+| FastAPI / Starlette | `studio.mount(app, "fastapi"/"starlette", prefix="/studio")` |
+| Litestar | `studio.mount(app, "litestar", prefix="/studio")` |
+| aiohttp | `studio.mount(app, "aiohttp", prefix="/studio")` |
+| Sanic | `studio.mount(app, "sanic", prefix="/studio")` |
+| Quart | `studio.mount(app, "quart", prefix="/studio")` |
+| Django | `urlpatterns = [*urls(studio, prefix="studio")]` — `mount()` raises `NotImplementedError`; Django 4.1+ on ASGI |
+| Standalone ASGI | `app = studio.asgi(tortoise_config=TORTOISE_ORM)` |
 
-**Documentation:** <https://YOUR-USER.github.io/tortoise-orm-studio/> — or build it locally with
-`python scripts/build_docs.py` and open `docs/site/index.html`.
+See [Framework mounting](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/frameworks.md) and [Wrapping Studio for other frameworks](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/other-frameworks.md).
 
-## Plugins, localization and accessibility
+## Safe defaults
 
-Host-supplied plugins add namespaced API routes, `/api/schema` metadata and
-declarative buttons in a Plugins panel:
+Read-only, localhost-only, CSRF header on writes, whitelisted filters, CSV-injection guard. No telemetry, no bundled AI model or key, no external fonts or trackers. **Never expose Studio without auth.**
 
-```python
-from tortoise_orm_studio import Studio, StudioPlugin, PluginRoute
+Behind a reverse proxy, requests carrying `x-forwarded-for` or `forwarded` are refused with **403 `forbidden`** unless `auth=` is set — configure auth rather than treating this as a bug. See the [Security model](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/reference/security.md).
 
-class MyPlugin(StudioPlugin):
-    name = "myplugin"
-    def routes(self):
-        return [PluginRoute("GET", "/ping", lambda req: {"ok": True})]
+## Screenshots
 
-studio = Studio(plugins=[MyPlugin()])  # GET /api/plugins/myplugin/ping
-```
+| List | Detail drawer | ER diagram |
+|---|---|---|
+| ![List](https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/list-light.png) | ![Drawer](https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/drawer-light.png) | ![ER](https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/er-light.png) |
 
-Plugin routes run through the same auth / CSRF / rate-limit guard as built-in
-routes; plugins are trusted host code and are not restricted by `read_only`.
-The UI ships with English and Simplified Chinese (`Studio(locale="zh-CN")` or
-the header switcher), an axe-clean WCAG A/AA interface with keyboard support,
-and responsive layouts for tablet and phone. See the
-[docs](docs/site/index.html) for the full contracts.
+| Playground | Audit log | Command palette |
+|---|---|---|
+| ![Playground](https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/playground-light.png) | ![Audit](https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/audit-light.png) | ![Palette](https://raw.githubusercontent.com/aldanedev-create/tortoise-orm-studio/main/docs/assets/screenshots/palette-light.png) |
 
-## Atomic batch writes
+## Features
 
-`POST /api/v1/batch` applies an ordered list of writes in one database
-transaction:
+- **Browse & filter** — search, whitelisted filters, sort, columns, saved views, tabs with split, pinned models, shareable URL-hash state. [Using the UI](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/using-the-ui.md) · [Filtering](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/filtering-and-search.md)
+- **Edit** — inline edit with undo, detail drawer, staged changes committed in one atomic transaction, Copy-as menu, JSON tree. [Editing data](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/editing-data.md)
+- **Inspect** — query playground with Python/SQL preview, in-app ER diagram, Aerich migrations, audit log. [Playground](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/using-the-ui.md) · [Audit log](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/audit-log.md)
+- **Extend** — host plugins with namespaced routes and UI actions; optional AI filter hook. [Plugins](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/plugins.md) · [AI filter hook](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/ai-filter.md)
+- **Operate** — authentication, permissions, row scope, localization (English/Chinese), WCAG A/AA accessibility, responsive layout, production checklist. [Authentication](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/authentication.md) · [Production checklist](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/production.md)
+- **HTTP API** — every route under `/api/v1/`, with curl examples. [HTTP API](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/reference/http-api.md)
 
-```json
-{"operations": [
-  {"op": "create", "model": "models.Author", "data": {"name": "Ann"}},
-  {"op": "update", "model": "models.Author", "pk": "2", "data": {"name": "Bob"},
-   "expected": {"name": "Bob"}}
-]}
-```
+## Using with AI agents
 
-Operations are `create`, `update`, `delete`, `m2m_add` and `m2m_remove`. If any
-one fails, the whole batch rolls back and the response names the failing index
-and error code. `expected` holds last-seen field values for optimistic
-concurrency (a mismatch returns 409 `conflict`). Every check from the
-single-row routes still applies, and audit events are written only after a
-successful commit, sharing a `batch_id`. **Atomicity depends on the database
-and driver supporting transactions** (SQLite, Postgres and MySQL do).
+A copy-to-clipboard setup block that tells an agent how to install, mount, secure (read-only first, auth, unique `cursor_secret`) and verify Studio is in the [AI agents guide](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/guides/ai-agents.md). The docs site also offers "Copy page as Markdown" and `llms.txt` / `llms-full.txt` for AI tools. **Never expose Studio without auth.**
 
-## Large tables
+## Links
 
-Exports are capped at `max_export_rows` (default 10,000) so a download cannot
-stream an unbounded table; the effective cap is reported in
-`/api/schema` → `limits.max_export_rows`. Filters and row scope are applied
-before the cap. The list route still computes an exact `total` with a `COUNT`
-query on every page request — on very large tables that cost grows with the
-number of matching rows; use filters or a narrower scope to keep it bounded.
+- [Documentation](https://aldanedev-create.github.io/tortoise-orm-studio/) — also browsable as plain Markdown in [`docs/`](https://github.com/aldanedev-create/tortoise-orm-studio/tree/main/docs)
+- [Changelog](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/CHANGELOG.md) · [Security model](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/reference/security.md) · [Stability policy](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/reference/stability.md)
+- [Contributing](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/project/contributing.md) · [Troubleshooting](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/project/troubleshooting.md) · [FAQ](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/project/faq.md)
 
-## Editing experience
-
-The detail view opens as a side drawer so the list stays visible; edits show a
-field-level diff and an unsaved-changes indicator, and leaving a dirty drawer
-asks for confirmation. Double-click a table cell to edit it inline with the
-same typed widgets (Enter commits, Escape cancels); the last inline edit can
-be undone. Each row has a "Copy as" menu (JSON, a Tortoise `create()` snippet
-or a CSV line) and the drawer includes a collapsible, CSP-safe JSON tree.
-Staged changes accumulate in a Pending changes panel and are written together
-through the batch endpoint above. The playground records query timing and a
-local query history (query shape only — never row data) and can open the
-current query in the list view. Dialogs and menus carry accessible roles and
-labels, trap focus, restore it on close, and honour `prefers-reduced-motion`.
-
-## Optional AI filter hook
-
-Pass `Studio(ai_filter=fn)` with an async `fn(prompt, task) -> str` to enable
-`POST /api/v1/ai/filter`. The prompt is built from the permission-filtered
-schema and contains **no row data**; the model's reply must be strict JSON
-filters, which are then checked against the same whitelist as manual filters.
-Nothing is applied automatically — the UI shows the suggested filters as
-reviewable chips. Timeout (504), hook errors (502) and malformed output
-(`bad_ai_output`) are reported explicitly, and the whole UI panel is hidden
-when no hook is configured. Studio ships no model, key or AI dependency.
-
-## Browser extensions and the console
-
-The UI runs under a strict Content-Security-Policy (`script-src 'self'`).
-If a browser extension (password manager, form filler, accessibility tool,
-Grammarly, etc.) tries to inject inline handlers into the page, Chrome
-logs a CSP violation naming ``contentscript.js``, ``content.js``,
-``inject.js``, or a ``chrome-extension://`` URL. That is the CSP correctly
-refusing third-party code — not a bug in tortoise-orm-studio.
-
-To verify, open the page in an incognito window (extensions disabled).
-The messages disappear.
-
-
-## Known limitations (as of v0.3.1)
-- The playground previews filters/sort/search as code and SQL; it does not execute queries against live data.
-- The migrations panel needs Aerich installed; without it the UI shows a hint.
-- Playground filters are raw JSON; the list view's filter builder does not apply there.
-- The ER diagram is rendered in-app from `/api/schema`; Mermaid text export is still available for use elsewhere.
-- Light and dark themes are available; theming of the ER diagram follows the selected theme.
-- Column reordering and virtual scrolling are planned for v0.3.3; rows are paged today.
+Public API is frozen as of 1.0.0; see [Stability policy](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/reference/stability.md).

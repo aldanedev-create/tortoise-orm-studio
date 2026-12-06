@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27,<1.30"]
 build-backend = "hatchling.build"
 
 [project]
@@ -9,7 +9,7 @@ description = "A browser-based data viewer/editor for Tortoise ORM, with adapter
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Aldan", email = "you@example.com" }]
+authors = [{ name = "Aldane", email = "aldanehutchinson5@gmail.com" }]
 keywords = [
     "tortoise-orm", "orm", "database", "admin", "studio", "prisma-studio",
     "fastapi", "starlette", "aiohttp", "sanic", "quart", "litestar",
@@ -33,10 +33,10 @@ classifiers = [
 dependencies = ["tortoise-orm>=0.21,<2.0"]
 
 [project.urls]
-Homepage = "https://github.com/YOUR-USER/tortoise-orm-studio"
-Source   = "https://github.com/YOUR-USER/tortoise-orm-studio"
-Issues   = "https://github.com/YOUR-USER/tortoise-orm-studio/issues"
-Changelog = "https://github.com/YOUR-USER/tortoise-orm-studio/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/aldanedev-create/tortoise-orm-studio"
+Source   = "https://github.com/aldanedev-create/tortoise-orm-studio"
+Issues   = "https://github.com/aldanedev-create/tortoise-orm-studio/issues"
+Changelog = "https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 cli       = ["uvicorn>=0.23"]

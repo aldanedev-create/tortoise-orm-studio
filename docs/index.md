@@ -1,33 +1,36 @@
-# tortoise-orm-studio docs
+---
+title: tortoise-orm-studio
+description: A browser-based data viewer and editor for Tortoise ORM. Unofficial, not affiliated with Tortoise ORM or Prisma.
+---
 
-A browser-based viewer and editor for Tortoise ORM. It is unofficial and is
-not affiliated with Tortoise ORM or Prisma.
+# tortoise-orm-studio
 
-The UI is a single CSP-safe HTML page served by your own application. It never
-phones home, ships no AI model or key, and stores only UI preferences in the
-browser. Database work happens through a framework-agnostic handler shared by
-every adapter.
+A browser-based data viewer and editor for [Tortoise ORM](https://tortoise.github.io/), like Prisma Studio. Unofficial; not affiliated with Tortoise ORM or Prisma.
 
-## What is in 0.9.0
+It is a single CSP-safe HTML page served by your own application. It never phones home, ships no AI model or key, and stores only UI preferences in the browser. Every database operation goes through a framework-agnostic handler shared by all adapters.
 
-| Area | What you get |
-|---|---|
-| Plugins | Host-supplied Python objects with namespaced API routes, metadata and declarative UI actions |
-| Localization | English and Simplified Chinese built in, a runtime switcher and a host default locale |
-| Accessibility | Skip link, labelled controls, focus trapping, reduced motion and a live axe WCAG A/AA pass |
-| Responsive | Tablet and phone layouts with a scrollable grid and full-width detail drawer |
-| Documentation | This static site, generated from Markdown with `python scripts/build_docs.py` |
+```python
+from tortoise_orm_studio import Studio, basic_auth
 
-The 0.5.0 editing workflow (detail drawer, inline edit with undo, staged
-batch saves, Copy-as menu, JSON tree and the optional AI filter hook) remains
-available; see the [configuration](configuration.html) and [HTTP API](api.html)
-pages for the exact contracts.
+studio = Studio(read_only=False, auth=basic_auth("admin", "change-me"))
+studio.mount(app, "fastapi", prefix="/studio")
+```
 
-## Design rules
+**Safe defaults:** read-only, localhost-only, CSRF header on writes, whitelisted filters, CSV-injection guard.
 
-> Safe defaults: read-only, localhost-only, CSRF header on writes, whitelisted
-> filters, CSV-injection guard, strict `script-src 'self'` and `style-src 'self'`.
+## Start here
 
-Every static file is listed in an exact-path manifest; there is no path
-arithmetic on user input, and plugin routes are dispatched only after the
-shared auth / CSRF / rate-limit guard has run.
+- [Introduction](getting-started/introduction.md) — what Studio is and is not.
+- [Quickstart](getting-started/quickstart.md) — a running server in 60 seconds.
+- [Installation](getting-started/installation.md) — install extras and mount in your framework.
+- [Core concepts](getting-started/concepts.md) — Studio, handler, adapters, model keys, connections.
+
+## Explore
+
+- [Using the UI](guides/using-the-ui.md) — list, filters, drawer, staged changes, playground, ER diagram, audit and more.
+- [HTTP API](reference/http-api.md) — every route with curl examples.
+- [Configuration](reference/configuration.md) — every `Studio(...)` argument.
+- [Security model](reference/security.md) — the threat model and safe defaults.
+- [Using with AI agents](guides/ai-agents.md) — a setup block you can hand to an agent.
+
+See the sidebar or [search](#/) to find a specific topic. The full text is also available as [llms-full.txt](llms-full.txt) for AI tools.

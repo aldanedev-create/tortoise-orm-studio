@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tortoise-orm-studio docs</title>
+<meta name="description" content="Documentation for tortoise-orm-studio, a browser-based data viewer and editor for Tortoise ORM.">
+<meta property="og:title" content="tortoise-orm-studio docs">
+<meta property="og:description" content="A browser-based data viewer and editor for Tortoise ORM.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none';">
+<link rel="stylesheet" href="site.css">
+<script src="theme-init.js"></script>
+<script src="app.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.17.5/dist/cdn.min.js" integrity="sha384-Q4UOujiwqAb/jTt3ki4pdkETk4I3rIFQX8h271PLI41okj/YIKY7IQQFMw73wkrX" crossorigin="anonymous"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/marked/18.2.1/lib/marked.umd.min.js" integrity="sha384-NPhSwjiW07eKUoqQvJT/mDe0KCLUa6lpLjtt3abyNDpuXjTg/+iuV63FEw6cwQ2s" crossorigin="anonymous"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.5.0/purify.min.js" integrity="sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc" crossorigin="anonymous"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.12.0/highlight.min.js" integrity="sha384-wjfDDhOPPdjtva8vWBhWeVprSpmxisEu5aYT3q1JyACqXpdKpo3PWZTMVq24MBix" crossorigin="anonymous"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/minisearch/7.2.0/umd/index.min.js" integrity="sha384-BBPl1/SWgXzM1w/FJf+q9sTO2wfwOyJnojOJ2mJRKjXzLLnUwnPWcJsVfzlqLvsU" crossorigin="anonymous"></script>
+</head>
+<body x-data="docs">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <button type="button" class="icon-btn menu-btn" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar" @click="toggleSidebar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <a class="brand" href="#/">tortoise-orm-studio <span class="brand-sub">docs</span></a>
+  <div class="topbar-spacer"></div>
+  <button type="button" class="search-btn" @click="openSearch" aria-label="Search documentation (slash or Ctrl+K)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span>Search</span><kbd>/</kbd>
+  </button>
+  <button type="button" class="icon-btn" :aria-label="themeLabel" @click="cycleTheme" x-text="themeIcon">☀</button>
+  <a class="icon-btn" href="https://github.com/aldanedev-create/tortoise-orm-studio" aria-label="Repository on GitHub" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 2 6.6 2 12.3c0 4.6 2.9 8.5 6.8 9.9.5.1.7-.2.7-.5v-1.9c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.7-1.4-2.2-.3-4.6-1.1-4.6-5.1 0-1.1.4-2 1-2.8-.1-.3-.4-1.4.1-2.8 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.5.1 2.8.6.8 1 1.7 1 2.8 0 4-2.4 4.8-4.6 5.1.4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10.2 10.2 0 0 0 22 12.3C22 6.6 17.5 2 12 2z"/></svg>
+  </a>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+    <nav>
+      <template x-for="section in nav.sections" :key="section.slug">
+        <div class="nav-section">
+          <h2 x-text="section.title"></h2>
+          <ul>
+            <template x-for="page in section.pages" :key="page.file">
+              <li><a :href="'#/' + section.slug + '/' + page.slug"
+                     :aria-current="currentFile === page.file ? 'page' : null"
+                     :class="{ current: currentFile === page.file }"
+                     x-text="page.title"></a></li>
+            </template>
+          </ul>
+        </div>
+      </template>
+    </nav>
+  </aside>
+
+  <main id="main-content" tabindex="-1">
+    <div aria-live="polite" class="sr-only" x-text="announcement"></div>
+
+    <template x-if="notFound">
+      <section class="not-found">
+        <h1>Page not found</h1>
+        <p>That documentation page does not exist. Try search, or browse the sidebar.</p>
+        <button type="button" @click="openSearch">Search documentation</button>
+      </section>
+    </template>
+
+    <template x-if="!notFound">
+      <article>
+        <div class="page-head">
+          <p class="breadcrumb" x-text="breadcrumb"></p>
+          <div class="page-actions">
+            <button type="button" @click="copyPageMarkdown" x-text="copyLabel">Copy page as Markdown</button>
+            <button type="button" @click="openIn('claude')">Open in Claude</button>
+            <button type="button" @click="openIn('chatgpt')">Open in ChatGPT</button>
+            <a :href="editUrl" target="_blank" rel="noopener">Edit on GitHub</a>
+          </div>
+        </div>
+
+        <template x-if="loading">
+          <div class="skeleton" aria-label="Loading page"><div></div><div></div><div></div></div>
+        </template>
+
+        <template x-if="error">
+          <div class="error-state" role="alert">
+            <p x-text="error"></p>
+            <button type="button" @click="retry">Retry</button>
+          </div>
+        </template>
+
+        <div id="page-content" class="prose" x-show="!loading && !error"></div>
+
+        <nav class="pager" aria-label="Previous and next pages">
+          <template x-if="prevPage">
+            <a :href="'#/' + prevSection.slug + '/' + prevPage.slug">
+              ← <span x-text="prevPage.title"></span>
+            </a>
+          </template>
+          <span></span>
+          <template x-if="nextPage">
+            <a :href="'#/' + nextSection.slug + '/' + nextPage.slug">
+              <span x-text="nextPage.title"></span> →
+            </a>
+          </template>
+        </nav>
+      </article>
+    </template>
+  </main>
+
+  <aside class="toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <nav id="toc-list"></nav>
+    <div id="hero-mount" x-show="isHome"></div>
+  </aside>
+</div>
+
+<!-- Search overlay -->
+<div class="overlay" x-show="searchOpen" @keydown.escape.window="closeSearch" @click.self="closeSearch" x-cloak role="dialog" aria-modal="true" aria-label="Search documentation">
+  <div class="search-panel">
+    <input type="search" id="search-input" placeholder="Search titles, headings and text…" aria-label="Search documentation"
+           @input="doSearch($event.target.value)" x-ref="searchInput">
+    <button type="button" class="search-close" aria-label="Close search" @click="closeSearch">×</button>
+    <ul id="search-results" class="search-results"></ul>
+    <p class="search-hint">↑↓ to navigate · Enter to open · Esc to close</p>
+  </div>
+</div>
+
+<noscript>
+  <div class="noscript">
+    <p>This documentation site needs JavaScript for navigation and search.</p>
+    <p>You can read all pages as plain Markdown in the
+      <a href="https://github.com/aldanedev-create/tortoise-orm-studio/tree/main/docs">docs folder on GitHub</a>,
+      or download <a href="llms-full.txt">llms-full.txt</a> (every page concatenated).</p>
+  </div>
+</noscript>
+
+<script src="hero.js" defer></script>
+</body>
+</html>

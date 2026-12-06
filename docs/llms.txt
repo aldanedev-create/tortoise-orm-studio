@@ -1,0 +1,44 @@
+# tortoise-orm-studio
+
+> A browser-based data viewer and editor for Tortoise ORM. Unofficial; not affiliated with Tortoise ORM or Prisma.
+
+Documentation index. Each entry links to the Markdown source under docs/.
+
+- [Overview](index.md): A browser-based data viewer and editor for [Tortoise ORM](https://tortoise.github.io/), like Prisma Studio. Unofficial; not affiliated with Tortoise ORM or Pris
+- [Introduction](getting-started/introduction.md): tortoise-orm-studio is a browser-based viewer and editor for data managed by Tortoise ORM. You mount it inside an existing Python web app; it serves one HTML pa
+- [Quickstart](getting-started/quickstart.md): The fastest way to see Studio is the bundled development server. It uses the sample models from `tests/models.py` and seeds a SQLite database.
+- [Installation](getting-started/installation.md): Python **3.9+** and Tortoise ORM **0.21–1.x** are supported. Optional extras: `fastapi`, `starlette`, `litestar`, `aiohttp`, `sanic`, `quart`, `django`, `cli` a
+- [Core concepts](getting-started/concepts.md): `Studio` is the object you construct and configure. It holds the config, service and handler, and exposes four public methods: `register()`, `handle()`, `asgi()
+- [Framework mounting](guides/frameworks.md): Every example mounts Studio at `/studio`, so the UI is at `/studio/` and the API at `/studio/api/...`. Studio does not initialize Tortoise when mounted into an 
+- [Wrapping Studio for other frameworks](guides/other-frameworks.md): There are three levels of integration, from simplest to most involved.
+- [Using the UI](guides/using-the-ui.md): The list shows rows from the selected model. Search, add filters, sort by clicking a column header, toggle column visibility with **Columns**, and choose page s
+- [Filtering and search](guides/filtering-and-search.md): Filters are a JSON list of `{field, op, value}` objects passed to the list, export and preview routes. Only known fields and operators reach the ORM; anything e
+- [Editing data and batch writes](guides/editing-data.md): Writes require `read_only=False`, a CSRF header (`x-requested-with: studio`), and any configured auth. Field-level rules from `permissions` and `readonly_fields
+- [Per-model options](guides/model-options.md): `studio.register(model, **options)` tailors how a model appears. It returns `Studio`, so calls can be chained.
+- [Authentication](guides/authentication.md): `Studio(auth=fn)` accepts any callable `(StudioRequest) -> bool | awaitable[bool]`. When a hook returns false the response is 401 `unauthorized` with a `WWW-Aut
+- [Permissions and row scope](guides/permissions-and-scope.md): `Studio(permissions=rule)` accepts a callable `(model_key, field_or_None, action) -> bool`. `field=None` asks about the model itself; actions are `read` and `wr
+- [Audit log](guides/audit-log.md): Pass `audit=fn` to record successful create/update/delete events. The built-in hook stores them in a `StudioAudit` Tortoise model.
+- [Migrations](guides/migrations.md): The migrations panel shows applied and pending [Aerich](https://github.com/tortoise/aerich) migrations for the current connection. Aerich is optional; without i
+- [Plugins](guides/plugins.md): Plugins are host-supplied Python objects that add API routes, schema metadata and declarative buttons to Studio. They are trusted code — installing a plugin mea
+- [AI filter hook](guides/ai-filter.md): Studio ships **no model, key or AI dependency**. Pass an async `fn(prompt, task) -> str` to enable `POST /api/v1/ai/filter`:
+- [Using with AI agents](guides/ai-agents.md): Studio is designed to be installed and mounted by an AI coding agent. Give the agent the block below. It follows the safe defaults and never exposes Studio with
+- [Localization](guides/localization.md): The UI ships with English (`en`) and Simplified Chinese (`zh-CN`). A header switcher changes the language at runtime and remembers it in `localStorage` under `s
+- [Accessibility](guides/accessibility.md): The Studio UI targets WCAG 2.0/2.1 levels A and AA. A live browser test runs axe-core across every panel and dialog on each CI run with zero violations.
+- [Production checklist](guides/production.md): Studio's defaults assume a trusted developer on localhost: it is read-only and refuses remote requests. Exposing it is an explicit choice. This page covers the 
+- [Configuration](reference/configuration.md): All options are keyword arguments to `Studio(...)`. Defaults are safe: read-only, no remote access without auth, no model data exposed without permission hooks.
+- [HTTP API](reference/http-api.md): Routes are relative to the mount prefix (for example `/studio`). Every route also has an `/api/v1/...` alias; `/api/...` is a deprecated alias. Requests from th
+- [Error codes](reference/errors.md): Errors are JSON: `{"error": {"code": "...", "message": "..."}}`. Batch errors also carry an operation index. This vocabulary is frozen in 1.0.0 — see [Stability
+- [Python API](reference/python-api.md): The public surface of `tortoise_orm_studio` is frozen in 1.0.0 and pinned by `tests/test_api_freeze.py`. These are the only names you should import:
+- [CLI flags](reference/cli.md): Install with `pip install "tortoise-orm-studio[cli]"`, then:
+- [Security model](reference/security.md): Studio is a database administration tool. Its defaults assume it is exposed only to a trusted developer on localhost; relaxing them is an explicit choice.
+- [Stability policy](reference/stability.md): The public surface is **frozen** as of 1.0.0 and pinned by `tests/test_api_freeze.py`:
+- [Writing a custom adapter](reference/custom-adapters.md): An adapter connects a web framework to `Studio.handle()`. Subclass `BaseAdapter` and implement three methods; `__call__` is the route handler.
+- [Architecture](project/architecture.md): `docs/MERMAID_SPIKE.md` records the decision not to vendor Mermaid.
+- [Contributing](project/contributing.md): From `.github/workflows/ci.yml`:
+- [Troubleshooting](project/troubleshooting.md): Messages naming `contentscript.js`, `content.js`, `inject.js` or a `chrome-extension://` URL mean a browser extension tried to inject an inline handler into the
+- [FAQ](project/faq.md): No. It is an unofficial, independent project.
+
+The full text of all pages is in llms-full.txt.
+
+Safe defaults: read-only, localhost-only, CSRF header on writes,
+whitelisted filters, CSV-injection guard. Never expose Studio without auth.

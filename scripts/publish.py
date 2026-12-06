@@ -204,7 +204,7 @@ def main() -> None:
 
     print("\n" + "─" * 60)
     print(f"  Done. GitHub Actions will publish {new} to PyPI.")
-    print(f"  Watch: https://github.com/YOUR-USER/tortoise-orm-studio/actions")
+    print(f"  Watch: https://github.com/aldanedev-create/tortoise-orm-studio/actions")
     print(f"  Verify: pip install --upgrade --no-cache-dir tortoise-orm-studio=={new}")
     print("─" * 60)
 
