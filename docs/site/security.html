@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security — tortoise-orm-studio docs</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Documentation">
+    <strong>tortoise-orm-studio</strong>
+      <a href="index.html">Overview</a>
+      <a href="install.html">Install & mount</a>
+      <a href="configuration.html">Configuration</a>
+      <a href="api.html">HTTP API</a>
+      <a href="plugins.html">Plugins</a>
+      <a href="i18n.html">Localization</a>
+      <a href="accessibility.html">Accessibility</a>
+      <a href="security.html" aria-current=page>Security</a>
+  </nav>
+  <main>
+<h1>Security</h1>
+<p>Studio is a database administration tool. Its defaults assume it is exposed
+only to a trusted developer on localhost; relaxing them is an explicit choice.</p>
+<h2>Safe defaults</h2>
+<ul>
+<li><strong>Read-only</strong> by default — every write route returns 403 until
+  <code>read_only=False</code>.</li>
+<li><strong>Localhost-only</strong> without authentication — remote requests are refused
+  unless <code>auth</code> is set or <code>allow_remote=True</code>.</li>
+<li><strong>CSRF header required</strong> on all writes (<code>POST</code>, <code>PATCH</code>, <code>DELETE</code>).</li>
+<li><strong>Strict Content-Security-Policy</strong> — <code>script-src 'self'</code> and
+  <code>style-src 'self'</code>; no inline scripts or styles are used by the UI.</li>
+<li><strong>Whitelisted filters</strong> — only known fields and operators reach the ORM.</li>
+<li><strong>CSV-injection guard</strong> — exported cells are neutralized against formula
+  injection.</li>
+<li><strong>Exact-path static manifest</strong> — every asset is listed explicitly; no path
+  arithmetic is performed on user input.</li>
+<li><strong>Export and batch caps</strong> — <code>max_export_rows</code>, <code>max_bulk</code> and <code>max_batch</code>
+  bound expensive operations.</li>
+</ul>
+<p>Browser extensions that inject inline scripts (password managers, Grammarly,
+form fillers) will produce CSP violation messages naming
+<code>contentscript.js</code> / <code>content.js</code> / a <code>chrome-extension://</code> URL. That is the
+CSP correctly refusing third-party code, not a Studio bug. Verify in an
+incognito window with extensions disabled.</p>
+<h2>Authentication and authorization</h2>
+<pre><code class="language-python">from tortoise_orm_studio import basic_auth, bearer_token
+Studio(auth=basic_auth(&quot;admin&quot;, &quot;change-me&quot;))
+Studio(auth=bearer_token(&quot;secret-token&quot;))
+</code></pre>
+<p><code>auth</code> is a host hook; you can supply your own. <code>permissions</code> controls
+model/field visibility and per-model create/read/update/delete rights, and
+<code>scope</code> applies a per-request row filter. Both hooks are called on every
+request, including plugin routes. Set a unique <code>cursor_secret</code> in production
+so signed pagination cursors cannot be forged.</p>
+<h2>Plugin trust</h2>
+<p>Plugins run inside the host process and are not sandboxed. A plugin route
+bypasses <code>read_only</code> if it declares a write method, though it still passes the
+auth/CSRF/rate-limit guard. Only install plugins you trust. See
+<a href="plugins.html">Plugins</a>.</p>
+<h2>AI filter hook</h2>
+<p>Studio ships no model, key or AI dependency. The prompt handed to your
+<code>ai_filter</code> hook is built from the permission-filtered schema and contains no
+row data. The hook's reply is parsed as strict JSON and validated against the
+normal filter whitelist, so it cannot introduce an unrecognized query. Do not
+place secrets in the prompt your hook sends to a third party.</p>
+<h2>Reporting a vulnerability</h2>
+<p>Please report security issues privately to the maintainers rather than in a
+public issue. Include a reproduction and the affected version.</p>
+    <footer>Version 1.0.0 · MIT · Unofficial; not affiliated with Tortoise ORM or Prisma.</footer>
+  </main>
+</div>
+</body>
+</html>

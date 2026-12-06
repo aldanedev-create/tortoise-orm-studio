@@ -1,4 +1,4 @@
-﻿"""Django 4.1+ ASGI example for tortoise-orm-studio.
+"""Django 4.1+ ASGI example for tortoise-orm-studio.
 
 Django has no ``app.mount()``. Instead, add URL patterns to your project.
 

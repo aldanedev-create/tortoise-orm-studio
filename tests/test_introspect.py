@@ -1,9 +1,10 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import pytest
 
-from tortoise_orm_studio.core.config import ModelConfig, StudioConfig
+from tests.models import Author, Book, CustomFK, Profile
 from tortoise_orm_studio.core import introspect as I
-from tests.models import Author, Book, CustomFK, Profile, Tag
+from tortoise_orm_studio.core.config import ModelConfig, StudioConfig
 
 
 @pytest.fixture

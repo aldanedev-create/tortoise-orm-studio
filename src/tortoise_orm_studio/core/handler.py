@@ -5,46 +5,35 @@ import inspect
 import json
 import logging
 import re
-from pathlib import Path
-from typing import Any, Dict, List
+import time
+from dataclasses import replace
+from typing import Any, Dict, List, Pattern, Tuple
 from urllib.parse import urlparse
 
 from tortoise.exceptions import BaseORMException, DoesNotExist, IntegrityError
 
 from .config import StudioConfig
 from .http import StudioError, StudioRequest, StudioResponse, error_response, json_response
+from .manifest import MANIFEST
+from .plugins import EMPTY, PluginManager
 from .service import StudioService
 
 log = logging.getLogger("tortoise_orm_studio")
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
-STATIC = Path(__file__).resolve().parent.parent / "static"
-ASSETS = {   # whitelist: only these files are ever served
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/index.html": ("index.html", "text/html; charset=utf-8"),
-    "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
-    "/static/widgets.js": ("widgets.js", "text/javascript; charset=utf-8"),
-    "/static/filters.js": ("filters.js", "text/javascript; charset=utf-8"),
-    "/static/pickers.js": ("pickers.js", "text/javascript; charset=utf-8"),
-    "/static/toasts.js": ("toasts.js", "text/javascript; charset=utf-8"),
-    "/static/playground.js": ("playground.js", "text/javascript; charset=utf-8"),
-    "/static/er.js": ("er.js", "text/javascript; charset=utf-8"),
-    "/static/migrations.js": ("migrations.js", "text/javascript; charset=utf-8"),
-    "/static/audit.js": ("audit.js", "text/javascript; charset=utf-8"),
-    "/static/views.js": ("views.js", "text/javascript; charset=utf-8"),
-    "/static/app.css": ("app.css", "text/css; charset=utf-8"),
-    "/static/alpine.min.js": ("alpine.min.js", "text/javascript; charset=utf-8"),
-}
 
 M = r"(?P<m>[^/]+)"
-ROUTES = [
+_ROUTES: List[Tuple[str, str, str]] = [
     ("GET", r"/api/health", "health"),
     ("GET", r"/api/schema", "schema"),
     ("GET", r"/api/er", "er"),
     ("GET", r"/api/connections", "connections"),
     ("GET", r"/api/migrations", "migrations"),
+    ("GET", r"/api/migrations/pending", "migrations_pending"),
     ("GET", r"/api/audit", "audit_log"),
     ("POST", r"/api/query/preview", "preview"),
+    ("POST", r"/api/batch", "batch"),
+    ("POST", r"/api/ai/filter", "ai_filter"),
     ("GET", rf"/api/models/{M}", "list"),
     ("POST", rf"/api/models/{M}", "create"),
     ("GET", rf"/api/models/{M}/export", "export"),
@@ -57,14 +46,19 @@ ROUTES = [
     ("POST", rf"/api/models/{M}/(?P<pk>[^/]+)/(?P<rel>[^/]+)", "m2m_add"),
     ("DELETE", rf"/api/models/{M}/(?P<pk>[^/]+)/(?P<rel>[^/]+)", "m2m_remove"),
 ]
-ROUTES = [(m, re.compile(p + r"$"), n) for m, p, n in ROUTES]
+
+#: (method, compiled pattern, route handler suffix). Compiled once at import.
+ROUTES: List[Tuple[str, Pattern[str], str]] = [
+    (m, re.compile(p + r"$"), n) for m, p, n in _ROUTES
+]
 
 
 class StudioHandler:
-    def __init__(self, service: StudioService, config: StudioConfig):
-        self.service, self.config = service, config
+    def __init__(self, service: StudioService, config: StudioConfig, plugins: PluginManager = EMPTY):
+        self.service, self.config, self.plugins = service, config, plugins
 
     async def handle(self, req: StudioRequest) -> StudioResponse:
+        started = time.monotonic()
         try:
             resp = await self._dispatch(req)
         except StudioError as e:
@@ -78,6 +72,10 @@ class StudioHandler:
         except Exception:
             log.exception("studio internal error")
             resp = error_response(StudioError(500, "internal", "Internal error"))
+        # Structured access log: NEVER include the body, query values, headers
+        # or row data — only the route shape, status and timing.
+        log.info("studio request method=%s path=%s status=%s ms=%.1f",
+                 req.method, req.path, resp.status, (time.monotonic() - started) * 1000)
         resp.headers.update({"x-content-type-options": "nosniff", "cache-control": "no-store",
                              "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; "
                                                         "img-src 'self' data:; frame-ancestors 'none'"})
@@ -85,6 +83,8 @@ class StudioHandler:
 
     async def _guard(self, req: StudioRequest) -> None:
         cfg = self.config
+        if cfg.rate_limiter is not None:
+            cfg.rate_limiter.check(req.client or "unknown")
         if cfg.auth is not None:
             ok = cfg.auth(req)
             if inspect.isawaitable(ok):
@@ -105,21 +105,39 @@ class StudioHandler:
 
     async def _dispatch(self, req: StudioRequest) -> StudioResponse:
         await self._guard(req)
-        if req.method == "GET" and req.path in ASSETS:
-            name, ctype = ASSETS[req.path]
-            return StudioResponse(200, {"content-type": ctype}, (STATIC / name).read_bytes())
+        # `/api/v1` is the stable public prefix; `/api` stays as a deprecated
+        # alias. Normalise once here so the route table and every adapter see
+        # exactly one canonical path (no duplicated routes to drift).
+        path = req.path
+        if path == "/api/v1":
+            path = "/api"
+        elif path.startswith("/api/v1/"):
+            path = "/api" + path[len("/api/v1"):]
+        if req.method == "GET":
+            asset = MANIFEST.read(path)
+            if asset is not None:
+                entry, body = asset
+                return StudioResponse(200, {"content-type": entry.content_type}, body)
         for method, rx, name in ROUTES:
-            match = rx.match(req.path) if method == req.method else None
+            match = rx.match(path) if method == req.method else None
             if match:
                 return await getattr(self, "r_" + name)(req, **match.groupdict())
+        # v0.9.0 — plugins are dispatched here, after the shared guard, so
+        # auth/CSRF/rate limits still apply and built-in routes always win.
+        found = self.plugins.match(req.method, path)
+        if found:
+            handler, groups = found
+            # Plugins see the canonical path so /api and /api/v1 behave the
+            # same; the original request object is left untouched.
+            return await self.plugins.dispatch(handler, replace(req, path=path), groups)
         raise StudioError(404, "not_found", "No such route")
 
     # ---------- helpers
     def _page(self, req: StudioRequest) -> Dict[str, Any]:
-        return {"page": int(req.q("page", "1")), "limit": int(req.q("limit") or 0) or None}
+        return {"page": int(req.q("page") or "1"), "limit": int(req.q("limit") or "0") or None}
 
     def _filters(self, req: StudioRequest) -> List[Dict[str, Any]]:
-        data = json.loads(req.q("filter", "[]"))
+        data = json.loads(req.q("filter") or "[]")
         if not isinstance(data, list) or not all(isinstance(i, dict) for i in data):
             raise StudioError(400, "bad_filter", "filter must be a JSON list of objects")
         return data
@@ -132,7 +150,11 @@ class StudioHandler:
         return json_response({"ok": True, "read_only": self.config.read_only})
 
     async def r_schema(self, req):
-        return json_response(self.service.schema())
+        schema = self.service.schema()
+        schema["plugins"] = self.plugins.describe()
+        schema["locale"] = self.config.locale
+        schema["locales"] = list(self.config.locales)
+        return json_response(schema)
 
     async def r_er(self, req):
         return json_response(self.service.er())
@@ -143,9 +165,18 @@ class StudioHandler:
     async def r_migrations(self, req):
         return json_response(await self.service.migrations())
 
+    async def r_migrations_pending(self, req):
+        """Pending migrations only; keeps the full view stable for older UIs."""
+        full = await self.service.migrations()
+        return json_response({
+            "pending": full["pending"],
+            "available": full["available"],
+            "connection": full["connection"],
+        })
+
     async def r_audit_log(self, req):
         return json_response(await self.service.audit_log(
-            page=int(req.q("page", "1")),
+            page=int(req.q("page") or "1"),
             limit=int(req.q("limit") or 0) or None,
             model=req.q("model"),
             action=req.q("action"),
@@ -160,9 +191,23 @@ class StudioHandler:
         return json_response(self.service.preview(b["model"], b.get("filters", []), b.get("search"),
                                                   b.get("sort"), b.get("limit", 50)))
 
+    async def r_batch(self, req):
+        b = req.json()
+        if isinstance(b, dict):
+            ops = b.get("operations")
+            conn = b.get("connection") or req.q("connection")
+        else:
+            ops, conn = b, req.q("connection")
+        return json_response(await self.service.batch(ops, conn, self._actor(req)))
+
+    async def r_ai_filter(self, req):
+        b = req.json()
+        return json_response(await self.service.ai_filter(b.get("model"), b.get("text")))
+
     async def r_list(self, req, m):
         return json_response(await self.service.list(m, sort=req.q("sort"), filters=self._filters(req),
                                                      search=req.q("search"), conn=req.q("connection"),
+                                                     after=req.q("after"), before=req.q("before"),
                                                      **self._page(req)))
 
     async def r_create(self, req, m):

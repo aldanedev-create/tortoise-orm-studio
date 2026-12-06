@@ -1,5 +1,7 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import pytest
+
 from tortoise_orm_studio.adapters import registry
 
 

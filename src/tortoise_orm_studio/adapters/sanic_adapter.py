@@ -21,8 +21,18 @@ class SanicAdapter(BaseAdapter):
 
     def install(self, app: Any) -> None:
         methods = list(self.methods)
-        app.add_route(self.__call__, self.prefix + "/", methods=methods, name="studio_root")
-        app.add_route(self.__call__, self.prefix + "/<tail:path>", methods=methods, name="studio_tail")
+
+        # Sanic passes route parameters as keyword arguments. Forwarding `tail`
+        # into BaseAdapter.__call__(native) raises TypeError on every request,
+        # so the wrappers consume it; to_request() still reads match_info.
+        async def root(request: Any) -> Any:
+            return await self(request)
+
+        async def tail(request: Any, tail: str = "") -> Any:
+            return await self(request)
+
+        app.add_route(root, self.prefix + "/", methods=methods, name="studio_root")
+        app.add_route(tail, self.prefix + "/<tail:path>", methods=methods, name="studio_tail")
 
 
 def install(app: Any, studio: Any, prefix: str = "/studio", **_: Any) -> None:

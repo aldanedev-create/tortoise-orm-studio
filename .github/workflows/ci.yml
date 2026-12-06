@@ -3,6 +3,21 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: pw, POSTGRES_DB: studio }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8
+        env: { MYSQL_ROOT_PASSWORD: pw, MYSQL_DATABASE: studio }
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost" --health-interval 5s
+          --health-timeout 5s --health-retries 15
     strategy:
       matrix:
         python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
@@ -10,5 +25,53 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}" }
-      - run: pip install -e ".[dev,fastapi,aiohttp,cli]"
-      - run: pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: tests/js/package-lock.json
+      - name: Install Python dependencies (all adapters)
+        run: pip install -e ".[dev,fastapi,starlette,litestar,aiohttp,sanic,quart,django,cli]"
+      - name: Install sanic test client and Playwright
+        run: |
+          pip install sanic-testing playwright
+          python -m playwright install --with-deps chromium firefox
+      - name: Install JS test dependencies
+        run: npm install --no-audit --no-fund
+        working-directory: tests/js
+      - name: install DB drivers
+        run: pip install asyncpg aiomysql
+      - name: ruff
+        run: ruff check src tests
+      - name: mypy
+        run: mypy
+      - name: pytest (SQLite)
+        run: pytest -q
+      - name: pytest (Postgres)
+        env: { STUDIO_TEST_DB: postgres, STUDIO_PG_PORT: "5432" }
+        run: pytest -q tests/db
+      - name: pytest (MySQL)
+        env: { STUDIO_TEST_DB: mysql, STUDIO_MYSQL_PORT: "3306" }
+        run: pytest -q tests/db
+      - name: tsc (JSDoc types)
+        run: npm run typecheck
+        working-directory: tests/js
+      - name: node tests with coverage
+        run: npm run test:coverage
+        working-directory: tests/js
+      - name: wheel build + manifest check
+        run: |
+          python -m build
+          python - <<'PY'
+          import zipfile, glob, pathlib, sys
+          from tortoise_orm_studio.core.manifest import ASSETS
+          wheel = glob.glob("dist/*.whl")[0]
+          with zipfile.ZipFile(wheel) as z:
+              names = set(z.namelist())
+          missing = [f"tortoise_orm_studio/static/{a.file}" for a in ASSETS
+                     if f"tortoise_orm_studio/static/{a.file}" not in names]
+          if missing:
+              print("wheel is missing manifest assets:", missing, file=sys.stderr)
+              sys.exit(1)
+          print("wheel contains all", len(ASSETS), "manifest assets")
+          PY

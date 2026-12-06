@@ -1,4 +1,4 @@
-﻿"""Development server for tortoise-orm-studio.
+"""Development server for tortoise-orm-studio.
 
 Runs a FastAPI app with the sample models in ``tests/models.py`` and the
 built-in ``StudioAudit`` model, mounted at ``/studio/`` with HTTP Basic auth.

@@ -1,7 +1,7 @@
-﻿"""Aerich inspection: applied + pending + migrations_dir resolution."""
+"""Aerich inspection: applied + pending + migrations_dir resolution."""
 from __future__ import annotations
+
 import pathlib
-import pytest
 
 from tortoise_orm_studio.core import aerich
 

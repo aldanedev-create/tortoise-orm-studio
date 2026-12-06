@@ -1,5 +1,7 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import pytest
+
 from tortoise_orm_studio import Studio
 from tortoise_orm_studio.adapters.asgi import StudioASGI, install_starlette
 from tortoise_orm_studio.core.http import StudioResponse

@@ -1,12 +1,14 @@
 from __future__ import annotations
+
 import csv
 import io
+
 import pytest
 
+from tests.models import Author, Book, CustomFK, Profile, Tag
 from tortoise_orm_studio.core.config import ModelConfig, StudioConfig
 from tortoise_orm_studio.core.http import StudioError
 from tortoise_orm_studio.core.service import StudioService
-from tests.models import Author, Book, CustomFK, Profile, Tag, Role
 
 
 def svc(read_only=False, **kw):

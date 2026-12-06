@@ -1,7 +1,8 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
+import httpx
 import pytest
 import pytest_asyncio
-import httpx
 from tortoise import Tortoise, connections
 
 from tortoise_orm_studio import Studio

@@ -63,24 +63,30 @@
     let confirmed = false;
 
     const overlay = create("div", { class: "picker-overlay" });
-    const modal = create("div", { class: "picker-modal" });
+    const modal = create("div", { class: "picker-modal", role: "dialog",
+      "aria-modal": "true", "aria-label": "Choose " + (cfg.label || cfg.model) });
+    const A = /** @type {A11yAPI|undefined} */ (/** @type {any} */ (global).StudioA11y);
+    /** @type {HTMLElement|null} */
+    const returnFocus = A ? A.saveFocus() : (/** @type {any} */ (document).activeElement || null);
 
     /** Close modal. Calls onCancel if not confirmed. */
     function close() {
       document.removeEventListener("keydown", onKey);
       overlay.remove();
+      if (A && returnFocus) A.restoreFocus(returnFocus);
       if (!confirmed && cfg.onCancel) cfg.onCancel();
     }
 
     /** @param {KeyboardEvent} e */
     function onKey(e) {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") { close(); return; }
+      if (e.key === "Tab" && A && A.trapFocus(modal, e)) e.preventDefault();
     }
     document.addEventListener("keydown", onKey);
 
     const header = create("div", { class: "picker-header" }, [
       create("h3", {}, [`Pick ${cfg.label || cfg.model}`]),
-      create("button", { type: "button", class: "picker-close", onclick: close }, ["×"]),
+      create("button", { type: "button", class: "picker-close", "aria-label": "Close picker", onclick: close }, ["×"]),
     ]);
     const search = create("input", {
       type: "search", placeholder: "search (Enter)", class: "picker-search",

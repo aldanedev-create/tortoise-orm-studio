@@ -1,4 +1,4 @@
-﻿"""Reads Tortoise model metadata and turns it into plain dicts the API can serve."""
+"""Reads Tortoise model metadata and turns it into plain dicts the API can serve."""
 from __future__ import annotations
 
 from typing import Any, Dict, List
@@ -90,7 +90,10 @@ def describe(model: type, config: Any) -> Dict[str, Any]:
         if name in meta.fk_fields or name in meta.o2o_fields:
             kind = "fk" if name in meta.fk_fields else "o2o"
             related = f.related_model
-            related_pk_name = related._meta.pk_attr
+            # A FK may point at a non-pk unique field via `to_field`. Resolve
+            # that field (not always the pk) so coercion, validation and the
+            # related route all use the same target column.
+            related_pk_name = getattr(f, "to_field", None) or related._meta.pk_attr
             pk_kind = field_kind(related._meta.fields_map[related_pk_name])
             column = getattr(f, "source_field", None) or f"{name}_id"
             display = _pick_display_field(related, related_pk_name)
@@ -101,6 +104,8 @@ def describe(model: type, config: Any) -> Dict[str, Any]:
                 "nullable": bool(f.null),
                 "column": column,
                 "via": None,
+                "related_pk": related_pk_name,
+                "pk_kind": pk_kind,
             })
             data.append({
                 "name": name, "kind": kind, "pk": False,
@@ -160,7 +165,10 @@ def describe(model: type, config: Any) -> Dict[str, Any]:
 
 
 def er_mermaid(models: Dict[str, type], config: Any) -> str:
-    ent = lambda k: k.replace(".", "_")
+    def ent(key: str) -> str:
+        """Mermaid entity names cannot contain dots."""
+        return key.replace(".", "_")
+
     out, seen = ["erDiagram"], set()
     descs = {k: describe(m, config) for k, m in models.items()}
     for key, d in descs.items():

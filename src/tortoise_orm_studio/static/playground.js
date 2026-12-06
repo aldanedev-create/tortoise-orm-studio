@@ -1,4 +1,4 @@
-﻿// @ts-check
+// @ts-check
 /**
  * Renders the result of POST /api/query/preview.
  *

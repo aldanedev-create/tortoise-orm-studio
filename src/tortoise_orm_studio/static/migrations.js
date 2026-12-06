@@ -61,9 +61,10 @@
 
   /**
    * @param {MigrationsInfo | null} info
+   * @param {{ available: boolean, connection: string | null, pending: Array<{ app: string, version: string, file: string }> }} [pendingInfo]
    * @returns {HTMLElement}
    */
-  function render(info) {
+  function render(info, pendingInfo) {
     const root = create("div", { class: "migrations-panel" });
 
     if (!info) {
@@ -95,6 +96,17 @@
       meta.appendChild(p);
     }
     root.appendChild(meta);
+
+    // The dedicated /api/migrations/pending route is the source of truth for
+    // the badge; the full view still drives the tables below.
+    if (pendingInfo) {
+      const n = pendingInfo.pending.length;
+      const badge = create("span", {
+        class: "migrations-pending-badge" + (n ? " has-pending" : ""),
+        role: "status",
+      }, [n ? n + " pending" : "up to date"]);
+      root.appendChild(badge);
+    }
 
     const applied = info.applied || [];
     root.appendChild(create("h4", {}, ["Applied (" + applied.length + ")"]));

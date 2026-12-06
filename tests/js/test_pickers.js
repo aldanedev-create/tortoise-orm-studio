@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
@@ -165,5 +165,55 @@ describe("pickers.js — multi-select", () => {
     const selected = env.document.querySelectorAll(".picker-row.selected");
     assert.strictEqual(selected.length, 1);
     assert.strictEqual(selected[0].getAttribute("data-pk"), "2");
+  });
+});
+
+
+describe("pickers.js — accessibility (focus trap + return)", () => {
+  function loadWithA11y(options) {
+    const env = loadWithDOM("pickers.js", undefined, {
+      preload: ["a11y.js"],
+      fetch: (options && options.fetch) || fetchStub([{ _pk: 1, name: "Ann" }]),
+    });
+    return { P: env.window.StudioPicker, env };
+  }
+
+  it("modal has dialog role and aria-modal", () => {
+    const { P, env } = loadWithA11y();
+    P.request({ model: "models.Author" });
+    const modal = env.document.querySelector(".picker-modal");
+    assert.strictEqual(modal.getAttribute("role"), "dialog");
+    assert.strictEqual(modal.getAttribute("aria-modal"), "true");
+    assert.ok(modal.getAttribute("aria-label"));
+  });
+
+  it("restores focus to the opener when closed", () => {
+    const { P, env } = loadWithA11y();
+    const opener = env.document.createElement("button");
+    env.document.body.appendChild(opener);
+    opener.focus();
+    P.request({ model: "models.Author" });
+    assert.notStrictEqual(env.document.activeElement, opener, "picker focuses its own search");
+    // Escape closes and should return focus.
+    env.document.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: "Escape" }));
+    assert.strictEqual(env.document.activeElement, opener);
+  });
+
+  it("traps Tab inside the modal", async () => {
+    const { P, env } = loadWithA11y();
+    P.request({ model: "models.Author" });
+    await tick();
+    const modal = env.document.querySelector(".picker-modal");
+    const focusables = Array.from(modal.querySelectorAll("button,input")).filter(
+      (el) => !el.disabled
+    );
+    assert.ok(focusables.length >= 1);
+    // Focus the last focusable and press Tab: should wrap to the first.
+    const last = focusables[focusables.length - 1];
+    last.focus();
+    const ev = new env.window.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    env.document.dispatchEvent(ev);
+    // Either focus wrapped to first, or the event was prevented (single item).
+    assert.ok(env.document.activeElement === focusables[0] || ev.defaultPrevented);
   });
 });

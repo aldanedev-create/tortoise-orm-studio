@@ -6,11 +6,11 @@ files so a regression is caught before users see a blocked handler in
 their console.
 """
 from __future__ import annotations
+
 import pathlib
 import re
 
 import pytest
-
 
 STATIC = (
     pathlib.Path(__file__).resolve().parent.parent
@@ -23,10 +23,20 @@ JS = [
     STATIC / "app.js",
     STATIC / "widgets.js",
     STATIC / "filters.js",
+    STATIC / "i18n.js",
+    STATIC / "i18n.en.js",
+    STATIC / "i18n.zh-CN.js",
     STATIC / "pickers.js",
     STATIC / "toasts.js",
     STATIC / "playground.js",
     STATIC / "er.js",
+    STATIC / "er-layout.js",
+    STATIC / "theme.js",
+    STATIC / "theme-init.js",
+    STATIC / "palette.js",
+    STATIC / "shortcuts.js",
+    STATIC / "state-hash.js",
+    STATIC / "tabs.js",
     STATIC / "migrations.js",
     STATIC / "audit.js",
     STATIC / "views.js",
@@ -102,3 +112,30 @@ def test_js_has_no_innerhtml_assignment(path):
             f"{path.name}: .innerHTML = ... found; use textContent or "
             f"createTextNode to stay XSS-safe"
         )
+
+
+@pytest.mark.parametrize("path", JS)
+def test_js_never_sets_inline_style_attributes(path):
+    """CSP `style-src 'self'` blocks `style=`, so generated markup must use classes."""
+    text = path.read_text(encoding="utf-8")
+    # CSSOM (`el.style.display = ...`) is not blocked by style-src; only
+    # string-parsed inline styles are. `setAttribute("style", ...)` and
+    # `cssText =` do parse CSS text and are the real CSP hazards here.
+    for pattern in (r'setAttribute\(\s*["\']style["\']', r'\.style\s*\.\s*cssText\s*=',
+                    r'\.style\s*='):
+        assert not re.search(pattern, text), (
+            f"{path.name}: inline style assignment ({pattern}); use a CSS class"
+        )
+
+
+def test_er_files_are_csp_clean_together():
+    """The ER view combines two files; check the pair for the classic escapes."""
+    for name in ("er.js", "er-layout.js"):
+        text = (STATIC / name).read_text(encoding="utf-8")
+        # Ignore comments when looking for actual style-element creation.
+        code = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        code = re.sub(r"//[^\n]*", "", code)
+        assert not re.search(r'createElement(?:NS)?\(\s*["\']style["\']', code), \
+            f"{name}: must not create a <style> element in the page"
+        assert "innerHTML" not in code, f"{name}: no innerHTML for the SVG renderer"
+        assert "eval(" not in code and "Function(" not in code

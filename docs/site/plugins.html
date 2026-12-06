@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plugins — tortoise-orm-studio docs</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Documentation">
+    <strong>tortoise-orm-studio</strong>
+      <a href="index.html">Overview</a>
+      <a href="install.html">Install & mount</a>
+      <a href="configuration.html">Configuration</a>
+      <a href="api.html">HTTP API</a>
+      <a href="plugins.html" aria-current=page>Plugins</a>
+      <a href="i18n.html">Localization</a>
+      <a href="accessibility.html">Accessibility</a>
+      <a href="security.html">Security</a>
+  </nav>
+  <main>
+<h1>Plugins</h1>
+<p>Plugins are host-supplied Python objects that add API routes, metadata and
+declarative UI buttons to Studio. They are installed at construction time and
+are trusted code — installing a plugin means trusting it with the host process.</p>
+<h2>A complete plugin</h2>
+<pre><code class="language-python">from tortoise_orm_studio import Studio, StudioPlugin, PluginRoute, PluginAction
+
+async def ping(req):
+    return {&quot;ok&quot;: True, &quot;echo&quot;: req.query.get(&quot;q&quot;, &quot;&quot;)}
+
+class HealthPlugin(StudioPlugin):
+    name = &quot;healthcheck&quot;
+    version = &quot;1.0&quot;
+
+    def routes(self):
+        return [
+            PluginRoute(&quot;GET&quot;, &quot;/ping&quot;, ping, summary=&quot;Ping the plugin&quot;),
+        ]
+
+    def ui_actions(self):
+        return [
+            PluginAction(&quot;ping&quot;, &quot;Ping&quot;, &quot;/ping&quot;, &quot;Check the plugin&quot;),
+        ]
+
+    def schema(self):
+        return {&quot;maintainer&quot;: &quot;platform-team&quot;}
+
+studio = Studio(plugins=[HealthPlugin()])
+</code></pre>
+<p>The namespaced route is available at <code>/api/plugins/healthcheck/ping</code> (and the
+<code>/api/v1</code> alias). The UI renders a <strong>Plugins</strong> panel with a <code>Ping</code> button;
+clicking it performs a plain GET and shows the response as read-only text.</p>
+<h2>The <code>StudioPlugin</code> hooks</h2>
+<p>Every hook is optional:</p>
+<table>
+<thead>
+<tr>
+<th>Hook</th>
+<th>Called</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>configure(studio)</code></td>
+<td>Once, during <code>Studio(...)</code> construction</td>
+<td>Capture the facade, register per-model config, etc.</td>
+</tr>
+<tr>
+<td><code>routes()</code></td>
+<td>At construction</td>
+<td>Iterable of <code>PluginRoute</code>.</td>
+</tr>
+<tr>
+<td><code>ui_actions()</code></td>
+<td>At construction</td>
+<td>Iterable of <code>PluginAction</code> buttons.</td>
+</tr>
+<tr>
+<td><code>schema()</code></td>
+<td>At construction and each <code>/api/schema</code></td>
+<td>JSON-safe metadata dict.</td>
+</tr>
+</tbody>
+</table>
+<p><code>PluginRoute(method, path, handler, summary="")</code> supports <code>GET</code>, <code>POST</code>,
+<code>PATCH</code> and <code>DELETE</code>. <code>path</code> is an absolute suffix that may contain named
+regex groups, e.g. <code>/item/(?P&lt;id&gt;[0-9]+)</code>; the captured strings are passed to
+the handler as keyword arguments. Handlers may be sync or async and may return
+a dict/list (JSON), a <code>str</code> (plain text), a <code>StudioResponse</code>, or <code>None</code> (204).</p>
+<p>The path is validated at construction: it must start with <code>/</code>, contain no <code>..</code>,
+whitespace, <code>|</code>, <code>^</code>, <code>$</code> or <code>\</code>, and have balanced regex groups. The compiled
+pattern is wrapped in a non-capturing group under the plugin prefix and
+anchored with <code>\Z</code>, so a route can never match a path outside
+<code>/api/plugins/&lt;name&gt;/...</code> — not even via a crafted fragment.</p>
+<p><code>PluginAction(id, label, path, description="")</code> must have a URL-safe <code>id</code> and
+an absolute <code>path</code>. It refers to a route declared by the same plugin.</p>
+<h2>Validation and safety</h2>
+<ul>
+<li>Names must match <code>^[a-z0-9][a-z0-9_-]{0,39}$</code>, be unique, and cannot collide
+  with built-in routes; route paths are anchored under
+  <code>/api/plugins/&lt;name&gt;/...</code>.</li>
+<li>Plugin routes are dispatched <strong>inside</strong> the normal handler, after the shared
+  guard: authentication, localhost rules, CSRF and rate limiting all apply.</li>
+<li><code>/api/schema → plugins.&lt;name&gt;</code> contains only JSON-safe descriptions —
+  route summaries, action labels and your <code>schema()</code> dict. Handler callables
+  are never serialized.</li>
+<li><code>read_only</code> does <strong>not</strong> police plugin handlers: a plugin that declares a
+  <code>POST</code> route can write. The host controls this by choosing which plugins to
+  install.</li>
+</ul>
+<h2>Framework adapters vs Studio plugins</h2>
+<p>These are two different extension points. <code>adapters.registry.register()</code> and
+the framework entry points add support for mounting Studio in a new web
+framework. <code>StudioPlugin</code> adds features to the Studio UI and API regardless of
+framework. The two do not overlap.</p>
+    <footer>Version 1.0.0 · MIT · Unofficial; not affiliated with Tortoise ORM or Prisma.</footer>
+  </main>
+</div>
+</body>
+</html>

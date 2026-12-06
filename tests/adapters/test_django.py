@@ -1,10 +1,12 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import pytest
 
 django = pytest.importorskip("django")
 
 # Minimal Django settings — required by django.urls.path / re_path
 from django.conf import settings
+
 if not settings.configured:
     settings.configure(
         DEBUG=True,
@@ -15,7 +17,7 @@ if not settings.configured:
 
 from tortoise_orm_studio import Studio
 from tortoise_orm_studio.adapters import registry
-from tortoise_orm_studio.adapters.django_adapter import make_view, urls, install
+from tortoise_orm_studio.adapters.django_adapter import install, make_view, urls
 from tortoise_orm_studio.core.http import StudioResponse
 
 urlpatterns = []  # required for ROOT_URLCONF above

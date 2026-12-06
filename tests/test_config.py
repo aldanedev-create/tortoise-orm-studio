@@ -1,6 +1,7 @@
-﻿from __future__ import annotations
-from tortoise_orm_studio.core.config import ModelConfig, StudioConfig
+from __future__ import annotations
+
 from tests.models import Author, Book
+from tortoise_orm_studio.core.config import ModelConfig, StudioConfig
 
 
 class TestStudioConfigDefaults:

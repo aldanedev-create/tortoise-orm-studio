@@ -5,3 +5,11 @@ dist/
 
 # dev server database
 .smoke.sqlite3
+
+# node dev dependencies for tests/js (the lockfile IS committed so CI is reproducible)
+tests/js/node_modules/
+
+# XERJ search index / caches (never commit)
+.xerj/
+.xerjignore.local
+*.xerj-cache

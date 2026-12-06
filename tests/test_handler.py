@@ -1,10 +1,12 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import base64
 import json
+
 import pytest
 
 from tortoise_orm_studio import Studio, basic_auth
-from tortoise_orm_studio.core.http import StudioRequest, StudioResponse
+from tortoise_orm_studio.core.http import StudioRequest
 
 
 def make(method="GET", path="/api/health", client="127.0.0.1", headers=None,
@@ -283,13 +285,6 @@ class TestHeaders:
         for key in ("available", "applied", "pending", "migrations_dir", "connection"):
             assert key in data, f"missing key: {key}"
 
-    async def test_migrations_response_shape(self, handler_ro):
-        r = await handler_ro.handle(make(path="/api/migrations"))
-        assert r.status == 200
-        data = json.loads(r.body)
-        for key in ("available", "applied", "pending", "migrations_dir", "connection"):
-            assert key in data, f"missing key: {key}"
-
     async def test_playground_js_served(self, handler_ro):
         r = await handler_ro.handle(make(path="/static/playground.js"))
         assert r.status == 200
@@ -322,3 +317,93 @@ class TestHeaders:
         r = await handler_ro.handle(make(path="/static/views.js"))
         assert r.status == 200
         assert "javascript" in r.headers["content-type"]
+
+
+# ───────────── query-parameter robustness ─────────────
+
+class TestQueryParams:
+    """An empty query value must fall back to the default, never 500/TypeError."""
+
+    async def test_empty_page_falls_back_to_one(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/models/models.Author", query={"page": [""]}))
+        assert r.status == 200, r.body
+        assert json.loads(r.body)["page"] == 1
+
+    async def test_empty_limit_means_default(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/models/models.Author", query={"limit": [""]}))
+        assert r.status == 200, r.body
+        assert json.loads(r.body)["limit"] == 25
+
+    async def test_empty_filter_means_no_filter(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/models/models.Author", query={"filter": [""]}))
+        assert r.status == 200, r.body
+        assert json.loads(r.body)["items"] == []
+
+    async def test_empty_audit_page_falls_back(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/audit", query={"page": [""]}))
+        assert r.status == 200, r.body
+        assert json.loads(r.body)["page"] == 1
+
+
+# ───────────── v0.3.3 — pending migrations endpoint ─────────────
+
+class TestPendingMigrations:
+    async def test_pending_route_returns_only_pending(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/migrations/pending"))
+        assert r.status == 200, r.body
+        data = json.loads(r.body)
+        assert set(data) == {"pending", "available", "connection"}
+        assert isinstance(data["pending"], list)
+        assert all(set(x) == {"app", "version", "file"} for x in data["pending"])
+
+    async def test_pending_without_aerich_table(self, handler_ro):
+        """No aerich table -> available False, no 500, empty pending."""
+        r = await handler_ro.handle(make(path="/api/migrations/pending"))
+        data = json.loads(r.body)
+        assert data["available"] is False
+        assert data["pending"] == []
+
+    async def test_pending_matches_full_migrations_view(self, handler_ro):
+        full = json.loads((await handler_ro.handle(
+            make(path="/api/migrations"))).body)
+        pending = json.loads((await handler_ro.handle(
+            make(path="/api/migrations/pending"))).body)
+        assert pending["pending"] == full["pending"]
+        assert pending["available"] == full["available"]
+        assert pending["connection"] == full["connection"]
+
+
+# ───────────── v0.4.0 — /api/v1 alias ─────────────
+
+class TestApiV1Alias:
+    @pytest.mark.parametrize("path", [
+        "/api/schema", "/api/v1/schema", "/api/health", "/api/v1/health",
+        "/api/migrations/pending", "/api/v1/migrations/pending",
+        "/api/models/models.Author", "/api/v1/models/models.Author",
+        "/api/models/models.Author/1", "/api/v1/models/models.Author/1",
+        "/api/er", "/api/v1/er",
+    ])
+    async def test_alias_matches_legacy(self, handler_ro, path):
+        legacy = path.replace("/api/v1/", "/api/")
+        a = await handler_ro.handle(make(path=legacy))
+        b = await handler_ro.handle(make(path=path))
+        assert b.status == a.status, (path, a.status, b.status, b.body)
+        assert b.body == a.body, path
+
+    async def test_csrf_header_works_on_v1(self, handler_rw):
+        body = json.dumps({"name": "V1", "email": "v1@x.io"}).encode()
+        r = await handler_rw.handle(make(
+            path="/api/v1/models/models.Author", method="POST", body=body,
+            headers={"x-requested-with": "studio"}))
+        assert r.status == 201, r.body
+
+    async def test_v1_requires_the_same_csrf_header(self, handler_rw):
+        body = json.dumps({"name": "V1", "email": "v1@x.io"}).encode()
+        r = await handler_rw.handle(make(
+            path="/api/v1/models/models.Author", method="POST", body=body))
+        assert r.status == 403
+        assert json.loads(r.body)["error"]["code"] == "csrf"
+
+    async def test_unknown_v1_route_is_404(self, handler_ro):
+        r = await handler_ro.handle(make(path="/api/v1/nope"))
+        assert r.status == 404

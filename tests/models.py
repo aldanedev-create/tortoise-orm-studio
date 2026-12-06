@@ -1,5 +1,7 @@
 from __future__ import annotations
+
 from enum import Enum
+
 from tortoise import fields, models
 
 
@@ -66,3 +68,32 @@ class CustomFK(models.Model):
 
     class Meta:
         table = "custom_fks"
+
+
+class Org(models.Model):
+    """Target with a non-pk unique key, for `to_field` FK tests."""
+    id    = fields.IntField(pk=True)
+    code  = fields.CharField(max_length=20, unique=True)
+    name  = fields.CharField(max_length=100)
+    class Meta:
+        table = "orgs"
+
+
+class Member(models.Model):
+    """FK pointing at Org.code rather than Org.id."""
+    id    = fields.IntField(pk=True)
+    org   = fields.ForeignKeyField("models.Org", to_field="code", related_name="members")
+    note  = fields.CharField(max_length=100, null=True)
+    class Meta:
+        table = "members"
+
+
+class MemberAlias(models.Model):
+    """`to_field` combined with a custom `source_field` (composite case)."""
+    id    = fields.IntField(pk=True)
+    org   = fields.ForeignKeyField(
+        "models.Org", to_field="code", related_name="aliases", source_field="org_code"
+    )
+    note  = fields.CharField(max_length=100, null=True)
+    class Meta:
+        table = "member_aliases"

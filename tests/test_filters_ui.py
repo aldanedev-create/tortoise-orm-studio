@@ -1,15 +1,20 @@
-﻿"""Verifies that static/filters.js stays in sync with core/filters.py.
+"""Verifies that static/filters.js stays in sync with core/filters.py.
 
 Reads both files from disk — no HTTP, no browser. Fast and stable.
 """
 from __future__ import annotations
+
 import pathlib
+
 import pytest
 
 from tortoise_orm_studio.core.filters import (
-    COMPARE, OPS, TEXT, TEXT_KINDS, UNFILTERABLE,
+    COMPARE,
+    OPS,
+    TEXT,
+    TEXT_KINDS,
+    UNFILTERABLE,
 )
-
 
 JS_PATH = pathlib.Path(__file__).resolve().parent.parent / (
     "src/tortoise_orm_studio/static/filters.js"

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Index — tortoise-orm-studio docs</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Documentation">
+    <strong>tortoise-orm-studio</strong>
+      <a href="index.html" aria-current=page>Overview</a>
+      <a href="install.html">Install & mount</a>
+      <a href="configuration.html">Configuration</a>
+      <a href="api.html">HTTP API</a>
+      <a href="plugins.html">Plugins</a>
+      <a href="i18n.html">Localization</a>
+      <a href="accessibility.html">Accessibility</a>
+      <a href="security.html">Security</a>
+  </nav>
+  <main>
+<h1>tortoise-orm-studio docs</h1>
+<p>A browser-based viewer and editor for Tortoise ORM. It is unofficial and is
+not affiliated with Tortoise ORM or Prisma.</p>
+<p>The UI is a single CSP-safe HTML page served by your own application. It never
+phones home, ships no AI model or key, and stores only UI preferences in the
+browser. Database work happens through a framework-agnostic handler shared by
+every adapter.</p>
+<h2>What is in 0.9.0</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>What you get</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plugins</td>
+<td>Host-supplied Python objects with namespaced API routes, metadata and declarative UI actions</td>
+</tr>
+<tr>
+<td>Localization</td>
+<td>English and Simplified Chinese built in, a runtime switcher and a host default locale</td>
+</tr>
+<tr>
+<td>Accessibility</td>
+<td>Skip link, labelled controls, focus trapping, reduced motion and a live axe WCAG A/AA pass</td>
+</tr>
+<tr>
+<td>Responsive</td>
+<td>Tablet and phone layouts with a scrollable grid and full-width detail drawer</td>
+</tr>
+<tr>
+<td>Documentation</td>
+<td>This static site, generated from Markdown with <code>python scripts/build_docs.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>The 0.5.0 editing workflow (detail drawer, inline edit with undo, staged
+batch saves, Copy-as menu, JSON tree and the optional AI filter hook) remains
+available; see the <a href="configuration.html">configuration</a> and <a href="api.html">HTTP API</a>
+pages for the exact contracts.</p>
+<h2>Design rules</h2>
+<blockquote>
+<p>Safe defaults: read-only, localhost-only, CSRF header on writes, whitelisted
+filters, CSV-injection guard, strict <code>script-src 'self'</code> and <code>style-src 'self'</code>.</p>
+</blockquote>
+<p>Every static file is listed in an exact-path manifest; there is no path
+arithmetic on user input, and plugin routes are dispatched only after the
+shared auth / CSRF / rate-limit guard has run.</p>
+    <footer>Version 1.0.0 · MIT · Unofficial; not affiliated with Tortoise ORM or Prisma.</footer>
+  </main>
+</div>
+</body>
+</html>

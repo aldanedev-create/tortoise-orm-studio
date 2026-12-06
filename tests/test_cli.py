@@ -1,7 +1,8 @@
-﻿from __future__ import annotations
-import pytest
-from tortoise_orm_studio import cli
+from __future__ import annotations
 
+import pytest
+
+from tortoise_orm_studio import cli
 
 uvicorn = pytest.importorskip("uvicorn")
 
@@ -52,7 +53,8 @@ class TestMainDefaults:
     def test_default_host_port(self, monkeypatch):
         seen = {}
         def fake_run(app, host, port):
-            seen["host"] = host; seen["port"] = port
+            seen["host"] = host
+            seen["port"] = port
         monkeypatch.setattr(uvicorn, "run", fake_run)
         cli.main(["--config", "tests._cli_settings.TORTOISE_ORM"])
         assert seen == {"host": "127.0.0.1", "port": 5555}

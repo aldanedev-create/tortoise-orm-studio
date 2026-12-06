@@ -1,4 +1,4 @@
-﻿"""Whitelisted translation of UI filters / search / sort into Tortoise Q objects."""
+"""Whitelisted translation of UI filters / search / sort into Tortoise Q objects."""
 from __future__ import annotations
 
 from functools import reduce

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Django integration for tortoise-orm-studio.
 
 Requires Django 4.1+ running under ASGI (async views). WSGI is not supported
@@ -22,7 +22,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import parse_qs
 
-from ..core.http import StudioRequest, StudioResponse
+from ..core.http import StudioRequest
 
 
 def make_view(studio: Any):

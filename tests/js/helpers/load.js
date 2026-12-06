@@ -32,7 +32,7 @@ function loadNoDOM(filename) {
  * Load a static JS file into a vm context with a jsdom window/document.
  * @param {string} filename
  * @param {string} [html]
- * @param {{ fetch?: () => Promise<any> }} [options]
+ * @param {{ fetch?: () => Promise<any>, preload?: string[] }} [options]
  */
 function loadWithDOM(filename, html, options) {
   const { JSDOM } = require("jsdom");
@@ -47,8 +47,21 @@ function loadWithDOM(filename, html, options) {
     setTimeout,
     clearTimeout,
     URLSearchParams,
+    // SVG/Blob export paths use these browser globals from jsdom.
+    XMLSerializer: dom.window.XMLSerializer,
+    Blob: dom.window.Blob,
+    FileReader: dom.window.FileReader,
+    Image: dom.window.Image,
+    btoa: (s) => Buffer.from(String(s), "binary").toString("base64"),
+    atob: (s) => Buffer.from(String(s), "base64").toString("binary"),
   };
   vm.createContext(ctx);
+  // Optional static files loaded into the same context before `filename`, in
+  // order — used by modules with a real dependency (e.g. er.js + er-layout.js).
+  for (const pre of (options && options.preload) || []) {
+    const preSrc = fs.readFileSync(path.join(STATIC, pre), "utf8");
+    vm.runInContext(preSrc, ctx, { filename: pre });
+  }
   vm.runInContext(source, ctx, { filename });
   return { window: dom.window, document: dom.window.document, dom, context: ctx };
 }

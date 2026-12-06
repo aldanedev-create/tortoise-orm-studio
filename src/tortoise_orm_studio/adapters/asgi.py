@@ -68,8 +68,22 @@ def install_litestar(app: Any, studio: Any, prefix: str = "/studio", **_: Any) -
     from litestar import asgi
     asgi_app = studio.asgi()
 
-    @asgi("/" + prefix.strip("/"), is_mount=True)
+    # `copy_scope=True` is supported by Litestar >= 2.11; older releases can
+    # still mount Studio, they just share the scope dict with us (we replace
+    # it rather than mutating it, so either way is safe).
+    try:
+        mount = asgi("/" + prefix.strip("/"), is_mount=True, copy_scope=True)
+    except TypeError:                                    # pragma: no cover - old Litestar
+        mount = asgi("/" + prefix.strip("/"), is_mount=True)
+
+    @mount
     async def tortoise_orm_studio(scope: Any, receive: Any, send: Any) -> None:
+        # Litestar's mount handler appends a "/" to nested paths (e.g.
+        # /studio/api/schema reaches us as /api/schema/). Studio routes are
+        # exact, so strip the synthetic slash at the adapter boundary.
+        path = scope.get("path", "")
+        if path and path != "/" and path.endswith("/"):
+            scope = dict(scope, path=path.rstrip("/"))
         await asgi_app(scope, receive, send)
 
     app.register(tortoise_orm_studio)

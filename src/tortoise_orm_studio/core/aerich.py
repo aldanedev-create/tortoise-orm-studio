@@ -1,4 +1,4 @@
-﻿"""Aerich migration inspection — read-only.
+"""Aerich migration inspection — read-only.
 
 Aerich stores applied migrations in a table named ``aerich`` (``app, version``)
 and migration files as ``{migrations_dir}/{app}/{version}.sql``. This module
@@ -14,7 +14,6 @@ import pathlib
 from typing import Any, Dict, List, Optional
 
 from tortoise import connections
-
 
 _CANDIDATE_DIRS = ("migrations", "./migrations", "aerich/migrations", "db/migrations")
 

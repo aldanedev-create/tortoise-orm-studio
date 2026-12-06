@@ -1,13 +1,13 @@
 """Built-in audit log: model, hook, and service.audit_log()."""
 from __future__ import annotations
+
 import datetime as dt
-import pytest
+
 import pytest_asyncio
 from tortoise import Tortoise, connections
 
 from tortoise_orm_studio.core.audit import StudioAudit, hook, make_hook
 from tortoise_orm_studio.core.config import StudioConfig
-from tortoise_orm_studio.core.http import StudioError
 from tortoise_orm_studio.core.service import StudioService
 
 
@@ -117,7 +117,7 @@ class TestService:
         assert "before" in out["items"][0]
 
     async def test_newest_first(self, audit_db):
-        first = await StudioAudit.create(action="create", model="m", pk="1")
+        await StudioAudit.create(action="create", model="m", pk="1")
         await StudioAudit.create(action="update", model="m", pk="2")
         s = StudioService(StudioConfig())
         out = await s.audit_log(

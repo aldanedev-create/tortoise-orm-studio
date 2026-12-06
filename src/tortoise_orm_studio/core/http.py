@@ -33,10 +33,14 @@ class StudioResponse:
 
 
 class StudioError(Exception):
-    def __init__(self, status: int, code: str, message: str, headers: Optional[Dict[str, str]] = None):
+    def __init__(self, status: int, code: str, message: str, headers: Optional[Dict[str, str]] = None,
+                 detail: Optional[Dict[str, Any]] = None):
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
         self.headers = headers or {}
+        # Structured extras (e.g. the failing batch operation index) are merged
+        # into the error object without changing the existing code/message keys.
+        self.detail = detail or {}
 
 
 def json_response(data: Any, status: int = 200, headers: Optional[Dict[str, str]] = None) -> StudioResponse:
@@ -46,5 +50,6 @@ def json_response(data: Any, status: int = 200, headers: Optional[Dict[str, str]
 
 
 def error_response(err: StudioError) -> StudioResponse:
-    payload = {"error": {"code": err.code, "message": err.message}}
-    return json_response(payload, err.status, err.headers)
+    error = {"code": err.code, "message": err.message}
+    error.update(err.detail)
+    return json_response({"error": error}, err.status, err.headers)

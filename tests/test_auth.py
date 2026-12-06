@@ -1,5 +1,7 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import base64
+
 from tortoise_orm_studio import basic_auth, bearer_token
 from tortoise_orm_studio.core.http import StudioRequest
 

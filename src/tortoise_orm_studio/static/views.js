@@ -1,4 +1,4 @@
-﻿// @ts-check
+// @ts-check
 /**
  * Saved views — localStorage persistence only.
  *

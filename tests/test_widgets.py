@@ -1,11 +1,9 @@
 """Schema contract the typed widgets depend on. Protects the JSON shape that
 static/widgets.js will consume — runs today, before widgets.js exists."""
 from __future__ import annotations
-import pytest
 
 from tortoise_orm_studio.core import introspect as I
 from tortoise_orm_studio.core.config import StudioConfig
-
 
 ALL_KINDS = {
     "bool", "int", "float", "decimal", "string", "text", "enum",
@@ -47,14 +45,14 @@ async def test_enum_fields_have_choices(tortoise_db):
 async def test_enum_choices_are_json_safe(tortoise_db):
     """Widgets render choices as <option value=...>. Must be plain strings."""
     import json
-    for key, desc in _describes():
+    for _key, desc in _describes():
         for f in desc["fields"]:
             if f["kind"] == "enum":
                 json.dumps(f["choices"])  # raises if any choice isn't serializable
 
 
 async def test_string_fields_have_max_length_or_none(tortoise_db):
-    for key, desc in _describes():
+    for _key, desc in _describes():
         for f in desc["fields"]:
             if f["kind"] == "string":
                 assert "max_length" in f

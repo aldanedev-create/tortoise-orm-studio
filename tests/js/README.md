@@ -1,4 +1,4 @@
-﻿# JavaScript tests
+# JavaScript tests
 
 Unit tests for the CSP-safe static JS files: `filters.js` and `widgets.js`.
 

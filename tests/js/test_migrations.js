@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
@@ -83,5 +83,41 @@ describe("migrations.js — render", () => {
       applied: [], pending: [], migrations_dir: "migrations",
     });
     assert.match(el.textContent, /migrations/);
+  });
+});
+
+describe("migrations.js — dedicated pending endpoint", () => {
+  it("renders a pending badge from the /pending response", () => {
+    const { window } = fresh();
+    const info = {
+      available: true, connection: "default",
+      applied: [{ app: "models", version: "0" }],
+      pending: [], migrations_dir: "migrations",
+    };
+    const pending = {
+      available: true, connection: "default",
+      pending: [{ app: "models", version: "1", file: "1.sql" },
+                { app: "models", version: "2", file: "2.sql" }],
+    };
+    const el = window.StudioMigrations.render(info, pending);
+    const badge = el.querySelector(".migrations-pending-badge");
+    assert.ok(badge);
+    assert.match(badge.textContent, /2 pending/);
+  });
+
+  it("badge is absent when no pending response is supplied", () => {
+    const { window } = fresh();
+    const el = window.StudioMigrations.render({
+      available: true, connection: "default", applied: [], pending: [], migrations_dir: null,
+    });
+    assert.strictEqual(el.querySelector(".migrations-pending-badge"), null);
+  });
+
+  it("badge says 'up to date' for an empty pending list", () => {
+    const { window } = fresh();
+    const el = window.StudioMigrations.render({
+      available: true, connection: "default", applied: [], pending: [], migrations_dir: null,
+    }, { available: true, connection: "default", pending: [] });
+    assert.match(el.querySelector(".migrations-pending-badge").textContent, /up to date/);
   });
 });

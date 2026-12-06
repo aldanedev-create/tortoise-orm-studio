@@ -1,11 +1,12 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import pytest
 
-from tortoise_orm_studio.core.config import StudioConfig
-from tortoise_orm_studio.core.filters import build_query, OPS, TEXT, UNFILTERABLE
-from tortoise_orm_studio.core.http import StudioError
-from tortoise_orm_studio.core import introspect as I
 from tests.models import Author, Book, Role
+from tortoise_orm_studio.core import introspect as I
+from tortoise_orm_studio.core.config import StudioConfig
+from tortoise_orm_studio.core.filters import build_query
+from tortoise_orm_studio.core.http import StudioError
 
 
 @pytest.fixture

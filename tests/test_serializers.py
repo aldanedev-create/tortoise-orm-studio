@@ -1,12 +1,14 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import base64
 import datetime as dt
 import uuid
 from decimal import Decimal
+
 import pytest
 
-from tortoise_orm_studio.core.serializers import to_json, from_json
 from tests.models import Role
+from tortoise_orm_studio.core.serializers import from_json, to_json
 
 
 class TestToJson:

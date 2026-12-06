@@ -1,10 +1,12 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import pytest
-from tortoise_orm_studio import Studio, StudioRequest
-from tortoise_orm_studio.core.config import ModelConfig
-from tortoise_orm_studio.adapters.asgi import StudioASGI
-from tortoise_orm_studio.adapters import registry
+
 from tests.models import Author
+from tortoise_orm_studio import Studio, StudioRequest
+from tortoise_orm_studio.adapters import registry
+from tortoise_orm_studio.adapters.asgi import StudioASGI
+from tortoise_orm_studio.core.config import ModelConfig
 
 
 class TestDefaults:

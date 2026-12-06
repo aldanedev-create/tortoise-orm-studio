@@ -30,7 +30,7 @@ classifiers = [
     "Topic :: Database",
     "Topic :: Software Development :: User Interfaces",
 ]
-dependencies = ["tortoise-orm>=0.21,<1.0"]
+dependencies = ["tortoise-orm>=0.21,<2.0"]
 
 [project.urls]
 Homepage = "https://github.com/YOUR-USER/tortoise-orm-studio"
@@ -47,7 +47,7 @@ aiohttp   = ["aiohttp>=3.9"]
 sanic     = ["sanic>=23.3"]
 quart     = ["quart>=0.19"]
 django    = ["django>=4.1"]
-dev       = ["pytest", "pytest-asyncio", "pytest-cov", "httpx", "aiosqlite"]
+dev       = ["pytest", "pytest-asyncio", "pytest-cov", "httpx", "aiosqlite", "ruff", "mypy", "build"]
 
 [project.scripts]
 tortoise-orm-studio = "tortoise_orm_studio.cli:main"
@@ -63,3 +63,41 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 filterwarnings = ["ignore::DeprecationWarning:tortoise.*"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# pycodestyle + pyflakes + isort + bugbear + pyupgrade. Deliberately not the
+# full "everything" default: the project supports Python 3.9, and every module
+# uses `from __future__ import annotations`, so `list[str]` / `X | None` are
+# only legal in annotations — not in the runtime typing aliases used at
+# module level (e.g. `Callable[[...], bool]` assigned to a name). The PEP 585 /
+# PEP 604 / PEP 035 rewrites (UP006/UP045/UP035) are therefore ignored.
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "UP006", "UP045", "UP035"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests legitimately use assert, long lines and local imports.
+"tests/**" = ["E402", "B011"]
+# The CLI must import frameworks only when the user asked for them.
+"src/tortoise_orm_studio/cli.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.9"
+files = ["src/tortoise_orm_studio"]
+ignore_missing_imports = true
+# Never type-check into installed third-party packages (sanic pulls in
+# tracerite, which uses 3.10 `match` and breaks a 3.9 target). `no_site_packages`
+# stops mypy from following imports into the environment.
+no_site_packages = true
+follow_imports = "silent"
+exclude = ["^build/", "^dist/"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+# Tortoise's model metaclass is not visible to mypy, so `Model.create()` etc.
+# are untyped; the service layer is the only place that touches them.
+disable_error_code = ["attr-defined"]

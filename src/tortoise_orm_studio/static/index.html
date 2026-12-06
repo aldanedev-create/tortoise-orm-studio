@@ -1,58 +1,139 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tortoise ORM Studio</title>
 <link rel="stylesheet" href="static/app.css">
+<!-- Synchronous, external (CSP: script-src 'self'), sets data-theme before first paint. -->
+<script src="static/theme-init.js"></script>
+<script src="static/theme.js" defer></script>
+<script src="static/shortcuts.js" defer></script>
+<script src="static/state-hash.js" defer></script>
+<script src="static/tabs.js" defer></script>
+<script src="static/palette.js" defer></script>
+<script src="static/pending.js" defer></script>
+<script src="static/query-history.js" defer></script>
 <script src="static/widgets.js" defer></script>
 <script src="static/filters.js" defer></script>
 <script src="static/pickers.js" defer></script>
 <script src="static/toasts.js" defer></script>
 <script src="static/playground.js" defer></script>
+<script src="static/er-layout.js" defer></script>
 <script src="static/er.js" defer></script>
 <script src="static/migrations.js" defer></script>
 <script src="static/audit.js" defer></script>
 <script src="static/views.js" defer></script>
+<script src="static/a11y.js" defer></script>
+<!-- v0.9.0 i18n: runtime first, then dictionaries, then the component that uses t(). -->
+<script src="static/i18n.js" defer></script>
+<script src="static/i18n.en.js" defer></script>
+<script src="static/i18n.zh-CN.js" defer></script>
+<script src="static/ai.js" defer></script>
+<script src="static/inline-edit.js" defer></script>
+<script src="static/copy-as.js" defer></script>
+<script src="static/json-view.js" defer></script>
 <script src="static/app.js" defer></script>
 <script src="static/alpine.min.js" defer></script>
 </head>
 <body x-data="studio">
-  <aside>
-    <template x-for="m in models" :key="m.key">
-      <button x-text="m.key" @click="pick(m.key)" :class="sideClass(m.key)"></button>
+  <a class="skip-link" href="#main-content" x-text="tr('a11y.skip')">Skip to content</a>
+  <aside :class="{ collapsed: sidebarCollapsed }" :aria-label="tr('a11y.models')">
+    <div class="side-head">
+      <input type="search" class="side-filter" :placeholder="tr('model.filterPlaceholder')"
+             :aria-label="tr('model.filter')" x-model="sideFilter">
+      <button type="button" class="side-collapse" :aria-label="tr('a11y.collapseSidebar')"
+              :aria-expanded="!sidebarCollapsed ? 'true' : 'false'"
+              @click="toggleSidebar" x-text="sidebarCollapsed ? '»' : '«'"></button>
+    </div>
+    <template x-for="app in groupedApps" :key="app">
+      <div class="side-group">
+        <div class="side-group-title" x-text="app"></div>
+        <template x-for="m in modelsForApp(app)" :key="m.key">
+          <div class="side-item">
+            <button type="button" class="side-pin" :aria-label="isPinned(m.key) ? tr('model.unpin') : tr('model.pin')"
+                    :aria-pressed="isPinned(m.key) ? 'true' : 'false'"
+                    @click="togglePinModel(m.key)" x-text="isPinned(m.key) ? '★' : '☆'"></button>
+            <button type="button" class="side-model" x-text="m.name"
+                    :title="m.key" :class="sideClass(m.key)"
+                    @click="pick(m.key)"
+                    @click.meta="openModelTab(m.key)" @click.ctrl="openModelTab(m.key)"></button>
+          </div>
+        </template>
+      </div>
     </template>
   </aside>
-  <main>
+  <main id="main-content" tabindex="-1">
+    <div class="tabbar">
+      <div class="tablist" role="group" :aria-label="tr('a11y.openViews')">
+        <template x-for="t in tabList" :key="t.id">
+          <div class="tab"
+               :class="{ active: t.id === activeTabId, pinned: t.pinned, dirty: t.dirty }"
+               @auxclick.middle="closeTab(t.id)">
+            <button type="button" class="tab-select"
+                    :aria-pressed="t.id === activeTabId ? 'true' : 'false'"
+                    @click="activateTab(t.id)" x-text="t.title"></button>
+            <button type="button" class="tab-close" :aria-label="tr('tab.close', { title: t.title })"
+                    @click.stop="closeTab(t.id)">×</button>
+          </div>
+        </template>
+      </div>
+      <button type="button" class="tab-add" :aria-label="tr('tab.new')" @click="newTab">+</button>
+      <button type="button" class="tab-split" :aria-pressed="tabSplit ? 'true' : 'false'"
+              @click="toggleSplit" x-text="tr('tab.split')">Split</button>
+      <span class="tab-error" x-text="tabError" role="status"></span>
+    </div>
     <header class="topbar">
       <nav class="view-switch">
-        <button @click="viewList()" :class="viewClass('list')">List</button>
-        <button @click="openPlayground()" :class="viewClass('playground')">Playground</button>
-        <button @click="openEr()" :class="viewClass('er')">ER Diagram</button>
-        <button @click="openMigrations()" :class="viewClass('migrations')">Migrations</button>
-        <button @click="openAudit()" :class="viewClass('audit')">Audit</button>
+        <button @click="viewList()" :class="viewClass('list')" x-text="tr('nav.list')">List</button>
+        <button @click="openPlayground()" :class="viewClass('playground')" x-text="tr('nav.playground')">Playground</button>
+        <button @click="openEr()" :class="viewClass('er')" x-text="tr('nav.er')">ER Diagram</button>
+        <button @click="openMigrations()" :class="viewClass('migrations')" x-text="tr('nav.migrations')">Migrations</button>
+        <button @click="openAudit()" :class="viewClass('audit')" x-text="tr('nav.audit')">Audit</button>
+        <button type="button" x-show="pluginActions.length" @click="viewPlugin()"
+                :class="viewClass('plugin')" x-text="tr('nav.plugins')">Plugins</button>
       </nav>
-      <div class="views-wrap">
-        <button type="button" class="views-toggle" @click="viewsToggle">
-          Saved Views <span x-show="hasSavedViews" x-text="'(' + savedViewNames.length + ')'"></span>
-        </button>
-        <div class="views-menu" x-show="viewsOpen" @click.outside="viewsOpen = false">
-          <button type="button" class="views-save" @click="saveCurrentView">Save current…</button>
-          <template x-if="hasSavedViews">
-            <hr>
+      <div class="topbar-right">
+        <div class="theme-toggle" role="group" :aria-label="tr('theme.label')">
+          <template x-for="c in themeChoices" :key="c">
+            <button type="button"
+                    class="theme-opt"
+                    :class="{ on: c === themeChoice }"
+                    :aria-pressed="c === themeChoice ? 'true' : 'false'"
+                    @click="setTheme(c)"
+                    x-text="c"></button>
           </template>
-          <template x-for="n in savedViewNames" :key="n">
-            <div class="views-item">
-              <button type="button" class="views-load" @click="loadView(n)" x-text="n"></button>
-              <button type="button" class="views-delete" @click.stop="deleteView(n)" aria-label="Delete view">×</button>
-            </div>
-          </template>
+        </div>
+        <label class="locale-switch" :aria-label="tr('locale.label')">
+          <span class="sr-only" x-text="tr('locale.label')">Language</span>
+          <select :value="locale" @change="setLocale($event.target.value)">
+            <template x-for="l in localeChoices" :key="l">
+              <option :value="l" x-text="l"></option>
+            </template>
+          </select>
+        </label>
+        <div class="views-wrap">
+          <button type="button" class="views-toggle" @click="viewsToggle">
+            <span x-text="tr('views.saved')">Saved Views</span> <span x-show="hasSavedViews" x-text="'(' + savedViewNames.length + ')'"></span>
+          </button>
+          <div class="views-menu" x-show="viewsOpen" @click.outside="viewsOpen = false">
+            <button type="button" class="views-save" @click="saveCurrentView" x-text="tr('views.saveCurrent')">Save current…</button>
+            <template x-if="hasSavedViews">
+              <hr>
+            </template>
+            <template x-for="n in savedViewNames" :key="n">
+              <div class="views-item">
+                <button type="button" class="views-load" @click="loadView(n)" x-text="n"></button>
+                <button type="button" class="views-delete" @click.stop="deleteView(n)" :aria-label="tr('views.delete')">×</button>
+              </div>
+            </template>
+          </div>
         </div>
       </div>
       <label x-show="showConnection">
-        <span>Connection</span>
+        <span x-text="tr('connection.label')">Connection</span>
         <select x-model="connection" @change="connectionChanged">
-          <option value="">(default)</option>
+          <option value="" x-text="tr('connection.default')">(default)</option>
           <template x-for="c in connections" :key="c">
             <option :value="c" x-text="c"></option>
           </template>
@@ -60,21 +141,25 @@
       </label>
     </header>
 
-    <section x-show="isList">
+    <section x-show="isList || isDetail">
       <div class="bar">
-        <input placeholder="search (Enter)" x-model="search" @keydown.enter="doSearch">
+        <input :placeholder="tr('list.searchPlaceholder')" :aria-label="tr('a11y.search')" x-model="search" @keydown.enter="doSearch">
         <span class="mut" x-text="countLabel"></span>
-        <button x-show="canWrite" @click="newRow">New</button>
+        <button type="button" class="density-toggle" :aria-pressed="dense ? 'true' : 'false'"
+                @click="dense = !dense" x-text="dense ? tr('list.density.comfortable') : tr('list.density.compact')"></button>
+        <button x-show="canWrite" @click="newRow" x-text="tr('list.new')">New</button>
+        <button type="button" x-show="canWrite && inline.last" @click="undoInline"
+                :aria-label="tr('list.undoInline')" x-text="tr('list.undoInline')">Undo edit</button>
       </div>
       <div class="filters-bar">
         <template x-for="(f, i) in filters" :key="i">
           <span class="chip">
             <span x-text="chipLabel(f)"></span>
-            <button type="button" @click="removeFilter(i)" aria-label="Remove filter">×</button>
+            <button type="button" @click="removeFilter(i)" :aria-label="tr('list.removeFilter')">×</button>
           </span>
         </template>
-        <button type="button" @click="toggleAddFilter" x-text="showAddFilter ? 'Cancel' : '+ Filter'"></button>
-        <button type="button" x-show="hasFilters" @click="clearFilters">Clear</button>
+        <button type="button" @click="toggleAddFilter" x-text="showAddFilter ? tr('list.filter.cancel') : tr('list.filter.add')"></button>
+        <button type="button" x-show="hasFilters" @click="clearFilters" x-text="tr('list.clear')">Clear</button>
       </div>
       <div class="add-filter" x-show="showAddFilter">
         <select x-model="draftField" @change="onDraftFieldChange">
@@ -87,17 +172,17 @@
             <option :value="op" x-text="op"></option>
           </template>
         </select>
-        <input x-show="draftNeedsValue" x-model="draftValue" placeholder="value" @keydown.enter="addFilter">
-        <button type="button" @click="addFilter">Add</button>
+        <input x-show="draftNeedsValue" x-model="draftValue" :placeholder="tr('list.filter.value')" :aria-label="tr('a11y.filterValue')" @keydown.enter="addFilter">
+        <button type="button" @click="addFilter" x-text="tr('list.filter.addButton')">Add</button>
         <span class="widget-error" x-text="draftError"></span>
       </div>
       <div class="bulk-bar" x-show="hasSelection">
-        <span x-text="selectedCount + ' selected'"></span>
-        <button @click="bulkDelete">Delete selected</button>
-        <button @click="clearSelection">Clear</button>
+        <span x-text="tr('list.selected', { count: selectedCount })"></span>
+        <button @click="bulkDelete" x-text="tr('list.deleteSelected')">Delete selected</button>
+        <button @click="clearSelection" x-text="tr('list.clear')">Clear</button>
       </div>
       <details class="colchooser">
-        <summary>Columns</summary>
+        <summary x-text="tr('list.columns')">Columns</summary>
         <div class="colchooser-list">
           <template x-for="c in allCols" :key="c">
             <label>
@@ -107,48 +192,127 @@
           </template>
         </div>
       </details>
-      <table>
+      <template x-if="rows.length === 0">
+        <div class="empty-state" data-i18n="list.emptyState">No rows match this view. Try clearing filters or search.</div>
+      </template>
+      <div class="table-scroll">
+      <table :class="{ dense: dense }">
         <thead><tr>
           <template x-if="canWrite">
             <th class="bulk-cell">
-              <input type="checkbox" :checked="allVisibleSelected" @change="toggleSelectAll">
+              <input type="checkbox" :checked="allVisibleSelected" :aria-label="tr('a11y.selectAll')" @change="toggleSelectAll">
             </th>
           </template>
+          <th class="copy-cell" :aria-label="tr('list.copyOptions')"></th>
           <template x-for="c in cols" :key="c">
-            <th x-text="head(c)" @click="sortBy(c)"></th>
+            <th x-text="head(c)" tabindex="0" :aria-sort="ariaSort(c)"
+              @click="sortBy(c)" @keydown.enter.prevent="sortBy(c)" @keydown.space.prevent="sortBy(c)"></th>
           </template>
         </tr></thead>
         <tbody>
           <template x-for="row in rows" :key="row._pk">
-            <tr class="row" @click="openRow(row)">
+            <tr class="row" tabindex="0" :aria-label="tr('a11y.row', { pk: pkKey(row._pk) })"
+                @click="openRow(row)" @keydown.enter="openRow(row)">
               <template x-if="canWrite">
                 <td class="bulk-cell" @click.stop>
-                  <input type="checkbox" :checked="!!selectedPks[String(row._pk)]" @change="toggleSelect(row._pk)">
+                  <input type="checkbox" :checked="!!selectedPks[pkKey(row._pk)]"
+                         :aria-label="tr('a11y.selectRow', { pk: pkKey(row._pk) })"
+                         @change="toggleSelect(row._pk)">
                 </td>
               </template>
+              <td class="copy-cell" @click.stop>
+                <button type="button" class="copy-menu-btn" :aria-label="tr('list.copyOptionsFor', { pk: pkKey(row._pk) }) + ' ' + tr('list.copyAs')"
+                        :aria-expanded="copyMenuPk === pkKey(row._pk) ? 'true' : 'false'"
+                        @click="toggleCopyMenu(row._pk)">Copy as</button>
+                <div class="copy-menu" x-show="copyMenuPk === pkKey(row._pk)" @click.outside="closeCopyMenu"
+                     role="menu" :aria-label="tr('list.copyRowAs', { pk: pkKey(row._pk) })">
+                  <button type="button" role="menuitem" @click="copyRow('json', row)" x-text="tr('list.copyJson')">JSON</button>
+                  <button type="button" role="menuitem" @click="copyRow('create', row)" x-text="tr('list.copyCreate')">create()</button>
+                  <button type="button" role="menuitem" @click="copyRow('csv', row)" x-text="tr('list.copyCsv')">CSV line</button>
+                </div>
+              </td>
               <template x-for="c in cols" :key="c">
-                <td x-text="cell(row, c)"></td>
+                <td @dblclick="beginInline(row, c, $event)"
+                    :title="canWrite ? tr('list.doubleClick') : null">
+                  <span x-text="cell(row, c)"></span>
+                </td>
               </template>
             </tr>
           </template>
         </tbody>
       </table>
+      </div>
       <div class="bar">
-        <button @click="prev" :disabled="atFirst">Prev</button>
+        <button @click="prev" :disabled="atFirst" x-text="tr('list.prev')">Prev</button>
         <span x-text="pageLabel"></span>
-        <button @click="next" :disabled="atLast">Next</button>
+        <button @click="next" :disabled="atLast" x-text="tr('list.next')">Next</button>
       </div>
     </section>
 
-    <section x-show="isDetail">
+        <section class="ai-panel" x-show="aiEnabled" aria-label="AI filter">
+      <div class="panel-header"><h3 data-i18n="ai.title">Describe a filter</h3></div>
       <div class="bar">
-        <button @click="back">Back</button>
-        <button x-show="canWrite" @click="save">Save</button>
-        <button x-show="canDelete" @click="remove">Delete</button>
-        <button @click="toggleFormMode" x-text="formModeLabel"></button>
+        <input type="text" x-model="aiText" :placeholder="tr('ai.prompt')"
+               :aria-label="tr('ai.field')" @keydown.enter="runAi">
+        <button type="button" @click="runAi" x-text="tr('ai.suggest')">Suggest filters</button>
       </div>
+      <p class="mut" x-show="aiError" x-text="aiError" role="alert"></p>
+      <div class="ai-chips" x-show="aiFilters.length">
+        <template x-for="(f, i) in aiFilters" :key="i">
+          <span class="ai-chip">
+            <span x-text="aiChipLabel(f)"></span>
+            <button type="button" @click="removeAiChip(i)" :aria-label="tr('ai.removeChip')">×</button>
+          </span>
+        </template>
+      </div>
+      <div class="bar" x-show="aiFilters.length">
+        <button type="button" @click="applyAi" x-text="tr('ai.apply')">Apply selected filters</button>
+      </div>
+    </section>
+
+    <!-- v0.5.0 detail side drawer: list stays visible behind it -->
+    <div class="drawer-backdrop" x-show="isDetail" @click="closeDrawer" aria-hidden="true"></div>
+    <section x-show="isDetail" x-ref="drawer" class="detail-drawer"
+             role="dialog" aria-modal="true" :aria-label="tr('detail.label')"
+             @keydown="onDrawerKeydown($event)">
+      <nav class="breadcrumbs" :aria-label="tr('detail.breadcrumb')" x-show="breadcrumbs.length">
+        <template x-for="(b, i) in breadcrumbs" :key="i">
+          <span class="crumb"><button type="button" @click="goCrumb(i)" x-text="b.label"></button></span>
+        </template>
+      </nav>
+      <div class="bar">
+        <button type="button" @click="closeDrawer" :aria-label="tr('detail.close')" x-text="tr('common.close')">Close</button>
+        <button x-show="canWrite" @click="save" x-text="tr('detail.save')">Save</button>
+        <button x-show="canDelete" @click="remove" x-text="tr('detail.delete')">Delete</button>
+        <button x-show="canWrite" @click="stageSave" x-text="tr('detail.stage')">Stage change</button>
+        <button x-show="canDelete" @click="stageDelete" x-text="tr('detail.stageDelete')">Stage delete</button>
+        <button @click="toggleFormMode" x-text="formModeLabel"></button>
+        <button type="button" @click="toggleJsonTree"
+                :aria-pressed="jsonTreeOpen ? 'true' : 'false'" x-text="tr('detail.jsonTree')">JSON tree</button>
+      </div>
+      <section class="json-tree-panel" x-show="jsonTreeOpen" aria-label="JSON tree">
+        <div class="bar">
+          <button type="button" @click="applyJsonTree(json)" x-text="tr('detail.applyEdits')">Apply edits</button>
+          <span class="mut" data-i18n="detail.jsonHint">Edit the JSON text above, then Apply edits.</span>
+        </div>
+        <div x-ref="jsonTreeBody" class="json-tree-body"></div>
+      </section>
+      <p class="drawer-dirty" x-show="drawerDirty" role="status">
+        <span x-text="tr('detail.dirty')">Unsaved changes</span> <span x-text="'(' + drawerDiff.length + ')'"></span>
+      </p>
+      <template x-if="drawerDirty">
+        <ul class="drawer-diff" :aria-label="tr('detail.changes')">
+          <template x-for="d in drawerDiff" :key="d.field">
+            <li><code x-text="d.field"></code>
+              <span x-text="show(d.before)"></span>
+              <span aria-hidden="true">→</span>
+              <span x-text="show(d.after)"></span></li>
+          </template>
+        </ul>
+      </template>
       <div x-show="showWidgets" x-ref="form" class="form"></div>
-      <textarea x-show="showJson" x-model="json" :readonly="readOnly"></textarea>
+      <textarea x-show="showJson" x-model="json" :readonly="readOnly"
+                :aria-label="tr('detail.rowJson')"></textarea>
       <div class="bar">
         <template x-for="r in relations" :key="r.name">
           <button x-text="relLabel(r)" @click="showRel(r)"></button>
@@ -165,20 +329,22 @@
           </template>
         </table>
         <div class="bar" x-show="canM2m">
-          <button type="button" @click="openM2mPicker('add')">+ Add</button>
-          <button type="button" @click="openM2mPicker('remove')">Remove</button>
+          <button type="button" @click="openM2mPicker('add')" x-text="tr('detail.add')">+ Add</button>
+          <button type="button" @click="openM2mPicker('remove')" x-text="tr('detail.remove')">Remove</button>
+          <button type="button" @click="stageM2m('add', relRows.map(r => r._pk))" x-text="tr('detail.stageAdd')">Stage add</button>
+          <button type="button" @click="stageM2m('remove', relRows.map(r => r._pk))" x-text="tr('detail.stageRemove')">Stage remove</button>
         </div>
       </div>
     </section>
 
     <section x-show="isPlayground">
       <div class="panel-header">
-        <h3>Query Playground</h3>
-        <p class="mut">Preview the Python call and generated SQL for a filter/sort combination.</p>
+        <h3 data-i18n="playground.title">Query Playground</h3>
+        <p class="mut" data-i18n="playground.hint">Preview the Python call and generated SQL for a filter/sort combination.</p>
       </div>
       <div class="playground-form">
         <label>
-          <span>Model</span>
+          <span x-text="tr('playground.model')">Model</span>
           <select x-model="playgroundModel">
             <template x-for="m in models" :key="m.key">
               <option :value="m.key" x-text="m.key"></option>
@@ -186,45 +352,64 @@
           </select>
         </label>
         <label class="full">
-          <span>Filters (JSON)</span>
+          <span x-text="tr('playground.filters')">Filters (JSON)</span>
           <textarea x-model="playgroundFilters" rows="3" placeholder='[{"field":"age","op":"gte","value":18}]'></textarea>
         </label>
-        <label><span>Search</span><input x-model="playgroundSearch" placeholder="(optional)"></label>
-        <label><span>Sort</span><input x-model="playgroundSort" placeholder="-created_at,name"></label>
-        <label><span>Limit</span><input type="number" x-model="playgroundLimit" min="1" max="200"></label>
+        <label><span x-text="tr('playground.search')">Search</span><input x-model="playgroundSearch" placeholder="(optional)"></label>
+        <label><span x-text="tr('playground.sort')">Sort</span><input x-model="playgroundSort" placeholder="-created_at,name"></label>
+        <label><span x-text="tr('playground.limit')">Limit</span><input type="number" x-model="playgroundLimit" min="1" max="200"></label>
         <div class="full">
-          <button type="button" @click="runPlayground">Run Preview</button>
+          <button type="button" @click="runPlayground" x-text="tr('playground.run')">Run Preview</button>
+          <button type="button" @click="toggleQueryHistory"
+                  :aria-expanded="queryHistoryOpen ? 'true' : 'false'" x-text="tr('playground.history')">History</button>
+          <button type="button" @click="openInList" x-text="tr('playground.openInList')">Open in list view</button>
+          <span class="mut" :aria-label="tr('playground.lastQuery')" x-text="playgroundLabel"></span>
           <span class="widget-error" x-text="playgroundError"></span>
         </div>
       </div>
+      <section class="pg-history" x-show="queryHistoryOpen" aria-label="Query history">
+        <div class="bar">
+          <strong x-text="tr('playground.recent')">Recent queries</strong>
+          <button type="button" @click="clearQueryHistory" x-text="tr('playground.clear')">Clear</button>
+        </div>
+        <template x-if="!playgroundHistory.length">
+          <p class="mut" data-i18n="playground.none">No queries yet.</p>
+        </template>
+        <template x-for="(h, i) in playgroundHistory" :key="h.at + '-' + i">
+          <button type="button" class="pg-history-item" @click="loadHistoryQuery(i)">
+            <span x-text="h.model"></span>
+            <span class="mut" x-text="(h.search ? 'search: ' + h.search + ' · ' : '') + 'limit ' + h.limit"></span>
+          </button>
+        </template>
+      </section>
       <div x-ref="playgroundBody" class="playground-body"></div>
     </section>
 
     <section x-show="isEr">
       <div class="panel-header">
-        <h3>ER Diagram</h3>
-        <p class="mut">Mermaid <code>erDiagram</code> text for all registered models.</p>
+        <h3 data-i18n="er.title">ER Diagram</h3>
+        <p class="mut"><span data-i18n="er.hint">Mermaid erDiagram text for all registered models.</span></p>
       </div>
       <div x-ref="erBody" class="er-body"></div>
     </section>
 
     <section x-show="isMigrations">
       <div class="panel-header">
-        <h3>Migrations</h3>
-        <p class="mut">Applied and pending Aerich migrations for the current connection.</p>
+        <h3 data-i18n="migrations.title">Migrations</h3>
+        <p class="mut" data-i18n="migrations.hint">Applied and pending Aerich migrations for the current connection.</p>
       </div>
       <div x-ref="migrationsBody" class="migrations-body"></div>
     </section>
 
     <section x-show="isAudit">
       <div class="panel-header">
-        <h3>Audit Log</h3>
-        <p class="mut">Every create / update / delete recorded by the audit hook.</p>
+        <h3 data-i18n="audit.title">Audit Log</h3>
+        <p class="mut" data-i18n="audit.hint">Every create / update / delete recorded by the audit hook.</p>
       </div>
       <div class="audit-filters">
-        <label><span>Action</span>
+        <label><span x-text="tr('audit.action')">Action</span>
           <select x-model="auditFilters.action">
-            <option value="">(any)</option>
+            <option value="" x-text="tr('audit.any')">(any)</option>
             <option value="create">create</option>
             <option value="update">update</option>
             <option value="delete">delete</option>
@@ -232,13 +417,99 @@
             <option value="m2m_remove">m2m_remove</option>
           </select>
         </label>
-        <label><span>Model</span><input x-model="auditFilters.model" placeholder="models.Author"></label>
-        <label><span>Actor</span><input x-model="auditFilters.actor" placeholder="alice"></label>
-        <button type="button" @click="applyAuditFilters">Apply</button>
-        <button type="button" @click="clearAuditFilters">Clear</button>
+        <label><span x-text="tr('audit.model')">Model</span><input x-model="auditFilters.model" placeholder="models.Author"></label>
+        <label><span x-text="tr('audit.actor')">Actor</span><input x-model="auditFilters.actor" placeholder="alice"></label>
+        <button type="button" @click="applyAuditFilters" x-text="tr('audit.apply')">Apply</button>
+        <button type="button" @click="clearAuditFilters" x-text="tr('audit.clear')">Clear</button>
       </div>
       <div x-ref="auditBody" class="audit-body"></div>
     </section>
+
+    <!-- v0.9.0 plugin panel: actions are declarative, output is text-only. -->
+    <section class="plugin-panel" x-show="isPlugin" aria-label="Plugin panel">
+      <div class="panel-header">
+        <h3 x-text="pluginTitle"></h3>
+        <p class="mut" data-i18n="plugin.hint">Actions contributed by installed plugins. Output is read-only.</p>
+      </div>
+      <div class="bar">
+        <template x-for="a in pluginActions" :key="a.key">
+          <button type="button" @click="runPluginAction(a)" x-text="a.label"></button>
+        </template>
+      </div>
+      <p class="widget-error" x-show="pluginError" x-text="pluginError" role="alert"></p>
+      <pre class="plugin-result" x-show="pluginText" x-text="pluginText"></pre>
+    </section>
+
+        <section class="pending-panel" x-show="pendingOpen || pendingDirty" aria-label="Pending changes">
+      <div class="panel-header">
+        <h3 x-text="tr('pending.title', { count: pendingCount })">Pending changes</h3>
+        <button type="button" @click="togglePending" x-text="pendingOpen ? tr('pending.hide') : tr('pending.show')"></button>
+      </div>
+      <div x-show="pendingOpen">
+        <template x-if="!pendingDirty">
+          <p class="mut" data-i18n="pending.empty">No staged changes.</p>
+        </template>
+        <template x-for="c in pendingStore.changes" :key="c.id">
+          <div class="pending-row">
+            <div class="pending-meta">
+              <span class="pending-op" x-text="c.op"></span>
+              <span x-text="c.model"></span>
+              <template x-if="c.pk !== undefined"><span x-text="'#' + c.pk"></span></template>
+            </div>
+            <div class="pending-diff">
+              <template x-for="d in pendingDiff(c)" :key="d.field">
+                <div class="pending-field">
+                  <code x-text="d.field"></code>
+                  <span x-text="show(d.before)"></span>
+                  <span aria-hidden="true">→</span>
+                  <span x-text="show(d.after)"></span>
+                </div>
+              </template>
+              <template x-if="c.op === 'delete'"><span class="mut" data-i18n="pending.deleteRow">delete row</span></template>
+              <template x-if="c.rel"><span x-text="c.rel + ': ' + c.ids.join(', ')"></span></template>
+            </div>
+            <button type="button" @click="removePending(c.id)" :aria-label="tr('pending.remove')">×</button>
+          </div>
+        </template>
+        <div class="bar">
+          <button type="button" x-show="canWrite" @click="saveAll" :disabled="!pendingDirty" x-text="tr('pending.saveAll')">Save all</button>
+          <button type="button" @click="undoPending" :disabled="!pendingDirty" x-text="tr('pending.undo')">Undo last</button>
+          <button type="button" @click="discardAllPending" :disabled="!pendingDirty" x-text="tr('pending.discard')">Discard all</button>
+        </div>
+      </div>
+    </section>
+
+<footer class="statusbar" role="status" aria-live="polite">
+      <span class="status-conn" x-text="tr('status.db', { conn: connection || 'default' })"></span>
+      <span class="status-mode" :class="{ writable: canWrite }" x-text="readOnly ? tr('status.readOnly') : tr('status.writeEnabled')"></span>
+      <span class="status-filter" x-text="filterSummary"></span>
+      <span class="status-time" x-text="lastRequestLabel"></span>
+      <button type="button" class="status-help" @click="toggleHelp" :aria-label="tr('status.help')">?</button>
+    </footer>
   </main>
+
+  <!-- Palette overlay. Rendered only when open; no x-html, no inline styles. -->
+  <div class="palette-overlay" x-show="paletteOpen" @click.self="closePalette"
+       @keydown.escape.window="closePalette" @keydown.tab="onPaletteKeydown($event)">
+    <div x-ref="paletteBody"></div>
+  </div>
+
+  <!-- Shortcut cheat sheet. -->
+  <div class="help-overlay" x-show="helpOpen" @click.self="toggleHelp"
+       @keydown.escape.window="helpOpen = false">
+    <div class="help-card" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+      <h2 data-i18n="help.title">Keyboard shortcuts</h2>
+      <dl>
+        <dt>Ctrl/Cmd + K</dt><dd data-i18n="help.palette">Command palette</dd>
+        <dt>/</dt><dd data-i18n="help.focusSearch">Focus search</dd>
+        <dt>j / k</dt><dd data-i18n="help.move">Move selection down / up</dd>
+        <dt>Enter</dt><dd data-i18n="help.open">Open selected row</dd>
+        <dt>Esc</dt><dd data-i18n="help.back">Back / close</dd>
+        <dt>g then m</dt><dd data-i18n="help.models">Go to models</dd>
+        <dt>?</dt><dd data-i18n="help.this">This help</dd>
+      </dl>
+      <button type="button" @click="toggleHelp" x-text="tr('common.close')">Close</button>
+    </div>
+  </div>
 </body>
 </html>

@@ -21,7 +21,7 @@ table exists. Otherwise it returns ``{"available": false}`` with no error.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from tortoise import fields, models
 

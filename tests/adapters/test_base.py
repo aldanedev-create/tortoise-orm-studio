@@ -1,5 +1,7 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import pytest
+
 from tortoise_orm_studio.adapters.base import BaseAdapter
 from tortoise_orm_studio.core.http import StudioRequest, StudioResponse
 

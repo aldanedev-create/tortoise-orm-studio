@@ -1,10 +1,16 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
 import datetime as dt
 import json
+
 import pytest
 
 from tortoise_orm_studio.core.http import (
-    StudioError, StudioRequest, StudioResponse, error_response, json_response,
+    StudioError,
+    StudioRequest,
+    StudioResponse,
+    error_response,
+    json_response,
 )
 
 

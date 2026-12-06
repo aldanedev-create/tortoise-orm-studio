@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install — tortoise-orm-studio docs</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Documentation">
+    <strong>tortoise-orm-studio</strong>
+      <a href="index.html">Overview</a>
+      <a href="install.html" aria-current=page>Install & mount</a>
+      <a href="configuration.html">Configuration</a>
+      <a href="api.html">HTTP API</a>
+      <a href="plugins.html">Plugins</a>
+      <a href="i18n.html">Localization</a>
+      <a href="accessibility.html">Accessibility</a>
+      <a href="security.html">Security</a>
+  </nav>
+  <main>
+<h1>Install &amp; mount</h1>
+<h2>Install</h2>
+<pre><code class="language-bash">pip install tortoise-orm-studio
+# For the standalone server:
+pip install &quot;tortoise-orm-studio[cli]&quot;
+</code></pre>
+<p>Python 3.9+ and Tortoise ORM 0.21+ (including the 1.x line) are supported.
+Framework integrations are optional extras: <code>fastapi</code>, <code>starlette</code>, <code>litestar</code>,
+<code>aiohttp</code>, <code>sanic</code>, <code>quart</code> and <code>django</code>.</p>
+<h2>Mount in your app</h2>
+<p><code>Studio</code> is framework-agnostic. Construct it once, then mount it with the
+installer for your framework. Every example below serves the UI at
+<code>/studio</code> and the API under <code>/studio/api/...</code>.</p>
+<h3>FastAPI</h3>
+<pre><code class="language-python">from fastapi import FastAPI
+from tortoise_orm_studio import Studio, basic_auth
+
+app = FastAPI()
+studio = Studio(read_only=False, auth=basic_auth(&quot;admin&quot;, &quot;change-me&quot;))
+studio.mount(app, &quot;fastapi&quot;, prefix=&quot;/studio&quot;)
+</code></pre>
+<h3>Starlette / Litestar / aiohttp / Sanic / Quart / Django</h3>
+<pre><code class="language-python">studio.mount(app, &quot;starlette&quot;, prefix=&quot;/studio&quot;)
+studio.mount(app, &quot;litestar&quot;, prefix=&quot;/studio&quot;)
+studio.mount(app, &quot;aiohttp&quot;, prefix=&quot;/studio&quot;)
+studio.mount(app, &quot;sanic&quot;, prefix=&quot;/studio&quot;)
+studio.mount(app, &quot;quart&quot;, prefix=&quot;/studio&quot;)
+studio.mount(app, &quot;django&quot;, prefix=&quot;/studio&quot;)
+</code></pre>
+<p>The framework-specific packages are imported lazily, so only the one you use
+must be installed. See <code>adapters/registry.py</code> for the installer registry; you
+can register your own adapter with <code>adapters.registry.register()</code>.</p>
+<h3>Standalone ASGI app</h3>
+<pre><code class="language-python">studio = Studio(read_only=False, auth=basic_auth(&quot;admin&quot;, &quot;change-me&quot;))
+app = studio.asgi(tortoise_config=settings.TORTOISE_ORM)
+</code></pre>
+<p>Then run it with any ASGI server, for example
+<code>uvicorn myapp:app --host 127.0.0.1 --port 5555</code>.</p>
+<h3>Command line</h3>
+<pre><code class="language-bash">tortoise-orm-studio --config settings.TORTOISE_ORM --write --password change-me
+</code></pre>
+<p><code>--config</code> is a dotted path to your <code>TORTOISE_ORM</code> dict (<code>pkg.settings:KEY</code>
+also works). Without <code>--write</code> Studio is read-only; binding to a host other
+than <code>127.0.0.1</code> / <code>::1</code> / <code>localhost</code> requires <code>--password</code>.</p>
+<h2>Initialize Tortoise ORM</h2>
+<p>Studio does not initialize Tortoise for you when mounted into an existing app —
+your application's normal startup must call <code>tortoise.init(...)</code>. The
+standalone <code>asgi()</code> and CLI paths initialize it from the supplied config.
+The migrations panel additionally needs <a href="https://github.com/tortoise/aerich">Aerich</a>
+installed and configured; without it the UI shows a hint.</p>
+<h2>Verify the install</h2>
+<p>Open <code>/studio</code> in a browser. <code>GET /studio/api/health</code> returns a small JSON
+status document, and <code>GET /studio/api/schema</code> lists the models Studio can see
+after permissions and the model allow/deny lists are applied.</p>
+    <footer>Version 1.0.0 · MIT · Unofficial; not affiliated with Tortoise ORM or Prisma.</footer>
+  </main>
+</div>
+</body>
+</html>

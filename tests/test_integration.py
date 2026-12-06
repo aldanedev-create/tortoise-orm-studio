@@ -1,7 +1,6 @@
 from __future__ import annotations
-import json
-import pytest
 
+import json
 
 H = {"x-requested-with": "studio"}
 
@@ -116,7 +115,7 @@ class TestRelations:
         assert r.json()["items"][0]["title"] == "Hello"
 
     async def test_m2m_add_remove(self, client_rw, seeded):
-        from tests.models import Book, Tag
+        from tests.models import Tag
         ann, _, bk = seeded
         t3 = await Tag.create(name="new")
         r = await client_rw.post(f"/api/models/models.Book/{bk.id}/tags",
