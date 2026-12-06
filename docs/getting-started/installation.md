@@ -5,7 +5,7 @@ description: Install extras, mount in your framework, initialize Tortoise and ve
 
 # Installation
 
-## Install
+## Install from PyPI
 
 ```bash
 pip install tortoise-orm-studio
@@ -13,7 +13,17 @@ pip install "tortoise-orm-studio[cli]"          # standalone server
 pip install "tortoise-orm-studio[fastapi]"      # a framework extra
 ```
 
-Python **3.9+** and Tortoise ORM **0.21–1.x** are supported. Optional extras: `fastapi`, `starlette`, `litestar`, `aiohttp`, `sanic`, `quart`, `django`, `cli` and `dev`.
+The package is on [PyPI](https://pypi.org/project/tortoise-orm-studio/). Python **3.9+** and Tortoise ORM **0.21–1.x** are supported. Optional extras: `fastapi`, `starlette`, `litestar`, `aiohttp`, `sanic`, `quart`, `django`, `cli` and `dev`.
+
+## Install from source
+
+To run the sample dev server or contribute, clone the repository and install it in editable mode:
+
+```bash
+git clone https://github.com/aldanedev-create/tortoise-orm-studio.git
+cd tortoise-orm-studio
+pip install -e ".[fastapi,cli]"
+```
 
 ## Mount in your app
 

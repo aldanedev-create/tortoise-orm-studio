@@ -165,9 +165,18 @@
           var href = a.getAttribute("href");
           if (/\.md(?:#.*)?$/.test(href)) {
             a.setAttribute("href", self._mdToHash(href, self.currentFile));
-          } else if (!/^(https?:|#|\/\/)/.test(href)) {
-            // relative asset path (images) — already relative to docs root
           }
+        });
+        // Markdown image paths are written relative to their .md file (so they
+        // also work on GitHub), but every page is rendered at the site root.
+        // Resolve them against the current page's file so "../assets/x.png"
+        // points at docs/assets/x.png instead of one level above the site.
+        Array.prototype.forEach.call(host.querySelectorAll("img[src]"), function (img) {
+          var src = img.getAttribute("src");
+          if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src)) return;
+          var pageUrl = new URL(self.currentFile, document.baseURI);
+          img.setAttribute("src", new URL(src, pageUrl).href);
+          img.setAttribute("loading", "lazy");
         });
         Array.prototype.forEach.call(host.querySelectorAll("h2, h3"), function (h) {
           var id = h.id || slugify(h.textContent);

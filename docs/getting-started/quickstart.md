@@ -9,11 +9,19 @@ The fastest way to see Studio is the bundled development server. It uses the sam
 
 ## 1. Install
 
+For your own project, install from PyPI:
+
 ```bash
-pip install -e ".[fastapi,cli]"
+pip install "tortoise-orm-studio[fastapi,cli]"
 ```
 
-From a clone of the repository. For a plain install use `pip install "tortoise-orm-studio[fastapi,cli]"`.
+The sample dev server and its models live in the repository, so to try the demo, clone it and install in editable mode:
+
+```bash
+git clone https://github.com/aldanedev-create/tortoise-orm-studio.git
+cd tortoise-orm-studio
+pip install -e ".[fastapi,cli]"
+```
 
 ## 2. Run the dev server
 

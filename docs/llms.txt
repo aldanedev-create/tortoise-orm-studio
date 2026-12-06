@@ -7,7 +7,7 @@ Documentation index. Each entry links to the Markdown source under docs/.
 - [Overview](index.md): A browser-based data viewer and editor for [Tortoise ORM](https://tortoise.github.io/), like Prisma Studio. Unofficial; not affiliated with Tortoise ORM or Pris
 - [Introduction](getting-started/introduction.md): tortoise-orm-studio is a browser-based viewer and editor for data managed by Tortoise ORM. You mount it inside an existing Python web app; it serves one HTML pa
 - [Quickstart](getting-started/quickstart.md): The fastest way to see Studio is the bundled development server. It uses the sample models from `tests/models.py` and seeds a SQLite database.
-- [Installation](getting-started/installation.md): Python **3.9+** and Tortoise ORM **0.21–1.x** are supported. Optional extras: `fastapi`, `starlette`, `litestar`, `aiohttp`, `sanic`, `quart`, `django`, `cli` a
+- [Installation](getting-started/installation.md): The package is on [PyPI](https://pypi.org/project/tortoise-orm-studio/). Python **3.9+** and Tortoise ORM **0.21–1.x** are supported. Optional extras: `fastapi`
 - [Core concepts](getting-started/concepts.md): `Studio` is the object you construct and configure. It holds the config, service and handler, and exposes four public methods: `register()`, `handle()`, `asgi()
 - [Framework mounting](guides/frameworks.md): Every example mounts Studio at `/studio`, so the UI is at `/studio/` and the API at `/studio/api/...`. Studio does not initialize Tortoise when mounted into an 
 - [Wrapping Studio for other frameworks](guides/other-frameworks.md): There are three levels of integration, from simplest to most involved.

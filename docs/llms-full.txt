@@ -18,6 +18,18 @@ A browser-based data viewer and editor for [Tortoise ORM](https://tortoise.githu
 
 It is a single CSP-safe HTML page served by your own application. It never phones home, ships no AI model or key, and stores only UI preferences in the browser. Every database operation goes through a framework-agnostic handler shared by all adapters.
 
+## Install from PyPI
+
+```bash
+pip install tortoise-orm-studio
+pip install "tortoise-orm-studio[cli]"        # standalone server
+pip install "tortoise-orm-studio[fastapi]"    # or: starlette, litestar, aiohttp, sanic, quart, django
+```
+
+The package is published on [PyPI](https://pypi.org/project/tortoise-orm-studio/). Want the sample data and dev server? Clone the repository: `git clone https://github.com/aldanedev-create/tortoise-orm-studio.git`. See [Installation](https://github.com/aldanedev-create/tortoise-orm-studio/blob/main/docs/getting-started/installation.md).
+
+Then mount it in your app:
+
 ```python
 from tortoise_orm_studio import Studio, basic_auth
 
@@ -26,6 +38,8 @@ studio.mount(app, "fastapi", prefix="/studio")
 ```
 
 **Safe defaults:** read-only, localhost-only, CSRF header on writes, whitelisted filters, CSV-injection guard.
+
+![tortoise-orm-studio demo: search, detail drawer, switching models, ER diagram, query playground and dark mode](assets/demo.gif)
 
 ## Start here
 
@@ -88,11 +102,19 @@ The fastest way to see Studio is the bundled development server. It uses the sam
 
 ## 1. Install
 
+For your own project, install from PyPI:
+
 ```bash
-pip install -e ".[fastapi,cli]"
+pip install "tortoise-orm-studio[fastapi,cli]"
 ```
 
-From a clone of the repository. For a plain install use `pip install "tortoise-orm-studio[fastapi,cli]"`.
+The sample dev server and its models live in the repository, so to try the demo, clone it and install in editable mode:
+
+```bash
+git clone https://github.com/aldanedev-create/tortoise-orm-studio.git
+cd tortoise-orm-studio
+pip install -e ".[fastapi,cli]"
+```
 
 ## 2. Run the dev server
 
@@ -132,7 +154,7 @@ If you get a 401, check the auth hook. If you get a 403 `csrf` on a write, add t
 
 # Installation
 
-## Install
+## Install from PyPI
 
 ```bash
 pip install tortoise-orm-studio
@@ -140,7 +162,17 @@ pip install "tortoise-orm-studio[cli]"          # standalone server
 pip install "tortoise-orm-studio[fastapi]"      # a framework extra
 ```
 
-Python **3.9+** and Tortoise ORM **0.21–1.x** are supported. Optional extras: `fastapi`, `starlette`, `litestar`, `aiohttp`, `sanic`, `quart`, `django`, `cli` and `dev`.
+The package is on [PyPI](https://pypi.org/project/tortoise-orm-studio/). Python **3.9+** and Tortoise ORM **0.21–1.x** are supported. Optional extras: `fastapi`, `starlette`, `litestar`, `aiohttp`, `sanic`, `quart`, `django`, `cli` and `dev`.
+
+## Install from source
+
+To run the sample dev server or contribute, clone the repository and install it in editable mode:
+
+```bash
+git clone https://github.com/aldanedev-create/tortoise-orm-studio.git
+cd tortoise-orm-studio
+pip install -e ".[fastapi,cli]"
+```
 
 ## Mount in your app
 
