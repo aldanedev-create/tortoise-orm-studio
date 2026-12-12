@@ -93,3 +93,17 @@ def test_no_regex_metacharacter_outside_character_class():
     # Every alternative is inside a non-capturing group after the literal prefix.
     assert compiled.pattern.startswith(r"^/api/plugins/safeplug(?:")
     assert compiled.pattern.endswith(r")\Z")
+
+
+def test_guard_rejects_absolute_form_target_at_the_shared_boundary():
+    """A smuggled absolute-form target is refused before routing (see also the
+    parametrised regression cases in test_bugfix_regressions.py)."""
+    import asyncio
+
+    from tortoise_orm_studio.core.http import StudioRequest
+
+    studio = Studio(read_only=True)
+    for target in ("//evil.example/api/health", "http://evil.example/api/health"):
+        resp = asyncio.run(studio.handle(StudioRequest("GET", target, client="127.0.0.1")))
+        assert resp.status == 403, target
+        assert b'"code": "forbidden"' in resp.body

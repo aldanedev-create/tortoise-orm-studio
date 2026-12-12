@@ -82,6 +82,14 @@ class StudioHandler:
         return resp
 
     async def _guard(self, req: StudioRequest) -> None:
+        # An absolute-form ("http://host/path") or scheme-relative ("//host/path")
+        # request target is not a valid origin-form path. A proxy that forwards
+        # the raw request target can produce one; reject it at the shared guard
+        # so it can never reach routing, assets or plugins. This is what the
+        # security-hardening review promises.
+        target = req.path
+        if target.startswith("//") or re.match(r"^[A-Za-z][A-Za-z0-9+.\-]*://", target):
+            raise StudioError(403, "forbidden", "Absolute-form request target not allowed")
         cfg = self.config
         if cfg.rate_limiter is not None:
             cfg.rate_limiter.check(req.client or "unknown")

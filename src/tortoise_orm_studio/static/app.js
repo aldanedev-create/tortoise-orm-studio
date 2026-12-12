@@ -292,13 +292,64 @@ document.addEventListener("alpine:init", () => {
     newTab() {
       this.newTabWith({ view: "list", model: this.current || (this.models[0] || {}).key || "" });
     },
+    /**
+     * Persist the current view state into the active tab so its title (derived
+     * from model/view) and its saved state always follow what is on screen.
+     * No row data is stored — StudioTabs.cleanState whitelists the keys.
+     */
+    syncActiveTab() {
+      const T = /** @type {any} */ (window).StudioTabs;
+      if (!T || !this.tabStore.activeId) return;
+      const firstPk = Object.keys(this.selectedPks)[0];
+      this.tabStore = T.updateState(this.tabStore, this.tabStore.activeId, {
+        view: this.view,
+        model: this.current,
+        filters: this.filters,
+        sort: this.sort,
+        page: this.page,
+        limit: this.limit,
+        search: this.search,
+        cols: this.cols,
+        hiddenCols: this.hiddenCols,
+        connection: this.connection,
+        selectedPk: firstPk === undefined ? null : firstPk,
+        playgroundModel: this.playgroundModel,
+        playgroundFilters: this.playgroundFilters,
+        playgroundSearch: this.playgroundSearch,
+        playgroundSort: this.playgroundSort,
+      });
+    },
     /** @param {string} id */
-    activateTab(id) {
+    async activateTab(id) {
       const T = /** @type {any} */ (window).StudioTabs;
       if (!T) return;
       this.tabStore = T.activate(this.tabStore, id);
       const tab = this.tabStore.tabs.find((/** @type {Tab} */ t) => t.id === id);
-      if (tab && tab.state && tab.state.model) void this.pick(tab.state.model);
+      if (!tab || !tab.state) return;
+      const s = /** @type {any} */ (tab.state);
+      // Restore the full saved state, not just the model. pick() resets
+      // filters/sort/page, so applying the model via pick() alone discarded
+      // everything the tab remembered.
+      if (typeof s.model === "string") this.current = s.model;
+      if (typeof s.view === "string") this.view = s.view;
+      if (Array.isArray(s.filters)) this.filters = s.filters.slice();
+      if (typeof s.sort === "string") this.sort = s.sort;
+      if (typeof s.search === "string") this.search = s.search;
+      if (typeof s.page === "number") this.page = s.page;
+      if (typeof s.limit === "number") this.limit = s.limit;
+      if (Array.isArray(s.cols) && s.cols.length) this.cols = s.cols.slice();
+      if (s.hiddenCols && typeof s.hiddenCols === "object") this.hiddenCols = { ...s.hiddenCols };
+      if (typeof s.connection === "string") this.connection = s.connection;
+      this.selectedPks = {};
+      if (s.selectedPk !== undefined && s.selectedPk !== null) {
+        this.selectedPks[String(s.selectedPk)] = true;
+      }
+      if (typeof s.playgroundModel === "string") this.playgroundModel = s.playgroundModel;
+      if (typeof s.playgroundFilters === "string") this.playgroundFilters = s.playgroundFilters;
+      if (typeof s.playgroundSearch === "string") this.playgroundSearch = s.playgroundSearch;
+      if (typeof s.playgroundSort === "string") this.playgroundSort = s.playgroundSort;
+      if (this.view === "list") await this.load();
+      else this.syncHash();
     },
     /** @param {string} id */
     closeTab(id) {
@@ -691,6 +742,9 @@ document.addEventListener("alpine:init", () => {
     },
     /** Write the current view state into the URL hash (no row data). */
     syncHash() {
+      // Keep the active tab in lock-step with the visible view. This is the
+      // single choke point every model/view change already flows through.
+      this.syncActiveTab();
       const H = /** @type {any} */ (window).StudioStateHash;
       if (!H) return;
       const hash = H.encode(H.fromState({

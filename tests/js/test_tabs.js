@@ -275,3 +275,111 @@ describe("tabs.js — dirty hook for v0.5.0", () => {
     assert.strictEqual(dirty.tabs[0].state.model, "models.A");
   });
 });
+
+// ============================================================
+// Regression: the active tab must follow the visible view.
+// Written failing first, fixed in app.js. These drive the REAL
+// app.js + tabs.js together (unlike the pure-unit tests above).
+// ============================================================
+describe("app.js ↔ tabs.js — active tab follows the view (regressions)", () => {
+  const APP_SCHEMA = {
+    read_only: false,
+    models: [
+      { key: "models.Author", app: "models", name: "Author", table: "authors", pk: "id",
+        fields: [{ name: "id", kind: "int", pk: true, null: false, readonly: true }],
+        relations: [], list_display: ["id"], search_fields: [], filter_paths: {} },
+      { key: "models.Book", app: "models", name: "Book", table: "books", pk: "id",
+        fields: [{ name: "id", kind: "int", pk: true, null: false, readonly: true }],
+        relations: [], list_display: ["id"], search_fields: [], filter_paths: {} },
+    ],
+    connections: [], limits: { default_page_size: 25, max_page_size: 200 },
+  };
+  const APP_PAGE = { items: [{ _pk: 1, id: 1 }], total: 1, page: 1, limit: 25 };
+
+  function loadAppWithRealTabs() {
+    const components = {};
+    const listeners = {};
+    const fetch = (url) => {
+      const data = String(url).includes("api/schema") ? APP_SCHEMA : APP_PAGE;
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) });
+    };
+    const win = {
+      StudioToasts: { error() {}, success() {}, info() {} },
+      StudioFilters: { opsForField: () => [], normalizeValue: (_f, _o, v) => v,
+        label: () => "", validate: () => null },
+      StudioViews: { load: () => ({}), save() {}, remove() {}, serialize: (s) => s },
+      StudioWidgets: { renderField: () => ({ nodeType: 1 }) },
+      StudioPicker: { request() {} },
+      StudioTheme: { KEY: "t", CHOICES: [], normalize: () => "system", resolve: () => "light",
+        attributeFor: () => null, next: () => "dark", load: () => "system", save() {}, apply() {} },
+      document: { activeElement: null, addEventListener(n, fn) { (listeners[n] ||= []).push(fn); },
+        createElement: () => ({ setAttribute() {}, addEventListener() {}, appendChild() {},
+          querySelector: () => null, classList: { add() {}, remove() {} } }) },
+      location: { pathname: "/studio/", hash: "" },
+      sessionStorage: { getItem: () => null, setItem() {} },
+      addEventListener(n, fn) { (listeners[n] ||= []).push(fn); },
+      prompt: () => "v", confirm: () => true,
+      Alpine: { data: (name, factory) => { components[name] = factory; } },
+    };
+    win.window = win;
+    const ctx = { window: win, document: win.document,
+      localStorage: { getItem: () => null, setItem() {} }, location: win.location,
+      console, fetch, URLSearchParams, JSON, Promise, Math, Object, String, Number, Array, Date, Error };
+    vm.createContext(ctx);
+    for (const name of ["i18n.js", "i18n.en.js"]) {
+      vm.runInContext(fs.readFileSync(path.join(path.dirname(SRC), name), "utf8"), ctx, { filename: name });
+    }
+    vm.runInContext(fs.readFileSync(SRC, "utf8"), ctx, { filename: "tabs.js" });
+    for (const name of ["pending.js", "ai.js", "a11y.js", "inline-edit.js", "copy-as.js",
+      "json-view.js", "query-history.js"]) {
+      vm.runInContext(fs.readFileSync(path.join(path.dirname(SRC), name), "utf8"), ctx, { filename: name });
+    }
+    if (win.StudioCopyAs) win.StudioCopyAs.write = () => Promise.resolve(true);
+    vm.runInContext(fs.readFileSync(path.join(path.dirname(SRC), "app.js"), "utf8"), ctx, { filename: "app.js" });
+    for (const fn of listeners["alpine:init"] || []) fn();
+    const c = components.studio();
+    c.$nextTick = (fn) => fn && fn();
+    c.$refs = {};
+    return c;
+  }
+
+  it("pick() updates the active tab's model and recomputes its title", async () => {
+    const c = loadAppWithRealTabs();
+    c.models = APP_SCHEMA.models;
+    c.current = "models.Author";
+    c.newTab();
+    const id = c.tabStore.activeId;
+    assert.strictEqual(c.tabList[0].title, "Author");
+
+    await c.pick("models.Book");
+
+    assert.strictEqual(c.current, "models.Book", "current model changed");
+    assert.strictEqual(c.tabStore.tabs.find((t) => t.id === id).state.model, "models.Book",
+      "active tab state.model must follow pick()");
+    assert.strictEqual(c.tabStore.tabs.find((t) => t.id === id).title, "Book",
+      "active tab title must be recomputed after pick()");
+  });
+
+  it("activateTab() restores the tab's saved filters/sort/page/search", async () => {
+    const c = loadAppWithRealTabs();
+    c.models = APP_SCHEMA.models;
+    c.current = "models.Author";
+    c.newTab();
+    const authorTab = c.tabStore.activeId;
+
+    c.current = "models.Book";
+    c.newTabWith({ view: "list", model: "models.Book", filters: [{ field: "id", op: "gte", value: 2 }],
+      sort: "-id", page: 3, search: "abc" });
+    const bookTab = c.tabStore.activeId;
+
+    await c.activateTab(authorTab);
+    assert.strictEqual(c.current, "models.Author");
+
+    await c.activateTab(bookTab);
+    assert.strictEqual(c.current, "models.Book");
+    assert.strictEqual(c.sort, "-id", "saved sort restored");
+    assert.strictEqual(c.page, 3, "saved page restored");
+    assert.strictEqual(c.search, "abc", "saved search restored");
+    assert.strictEqual(c.filters.length, 1, "saved filters restored");
+  });
+});

@@ -12,7 +12,7 @@ import json
 import re
 from typing import Any, Dict, List
 
-from .filters import OPS, TEXT_KINDS, build_query
+from .filters import OPS, TEXT, TEXT_KINDS, build_query
 from .http import StudioError
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S | re.I)
@@ -31,8 +31,8 @@ def build_prompt(desc: Dict[str, Any], text: str, task: str = "filter",
         "Return ONLY a JSON array of objects with keys: field, op, value.",
         "No prose, no markdown, no explanation.",
         f"Allowed operators: {', '.join(sorted(OPS))}.",
-        f"Text operators ({', '.join(sorted(TEXT_KINDS))} fields only): "
-        f"{', '.join(sorted(TEXT_KINDS))}.",
+        f"Text operators ({', '.join(sorted(TEXT))}) apply only to text fields "
+        f"({', '.join(sorted(TEXT_KINDS))}).",
         f"Model: {desc.get('key', '')}",
         "Fields (name: kind):",
     ]

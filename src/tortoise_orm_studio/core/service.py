@@ -10,6 +10,7 @@ import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 from tortoise import connections, transactions
+from tortoise.expressions import Q
 
 from . import introspect as I
 from .config import StudioConfig
@@ -19,6 +20,44 @@ from .pagination import cursor_payload, decode_cursor, encode_cursor
 from .permissions import Permissions
 from .scoping import Scoping
 from .serializers import from_json, to_json
+
+
+def keyset_condition(order: List[str], payload: Dict[str, Any], pk: str, after: bool) -> Q:
+    """Build the keyset predicate for a compound sort, with pk as tie-breaker.
+
+    Keyset pagination compares the tuple of ORDER BY values against the cursor
+    row, not just the primary key.  Otherwise a cursor taken while sorting by
+    a non-pk field repeats/skips rows (pk order != sort order).
+
+    ``order`` holds tokens like ``age`` / ``-age`` (dotted relations already
+    converted to ``__`` by ``build_query``); ``payload`` carries the visible
+    sort values plus ``pk``.  The pk is appended as a stable ascending
+    tie-breaker when it is not already part of the sort.
+    """
+    keys: List[Tuple[str, bool]] = []          # (lookup, descending)
+    for token in order:
+        name = token[1:] if token.startswith("-") else token
+        if name not in payload or payload[name] is None:
+            continue
+        keys.append((name, token.startswith("-")))
+    # pk is always in the payload and gives a total order for equal sort values.
+    if not any(name == pk for name, _ in keys):
+        keys.append((pk, False))
+
+    groups: List[Q] = []
+    equal_prefix: Dict[str, Any] = {}
+    for name, descending in keys:
+        value = payload["pk"] if name == pk else payload[name]
+        # after:  greater-than for ASC, less-than for DESC (and vice versa).
+        strict = (not descending) if after else descending
+        op = "gt" if strict else "lt"
+        group = Q(**equal_prefix, **{f"{name}__{op}": value})
+        groups.append(group)
+        equal_prefix[name] = value
+    out = groups[0]
+    for extra in groups[1:]:
+        out |= extra
+    return out
 
 
 class StudioService:
@@ -200,6 +239,10 @@ class StudioService:
             qs = qs.filter(built["q"])
         total = await qs.count()
         order = built["order"] or [desc["pk"]]
+        # A total order needs the pk as a tie-breaker even when the host sorts
+        # by another field, so equal sort values still paginate deterministically.
+        if not any(k.lstrip("-") == desc["pk"] for k in order):
+            order = list(order) + [desc["pk"]]
         qs = qs.order_by(*order)
 
         # Keyset cursors are decoded with the configured secret. A tampered
@@ -209,10 +252,8 @@ class StudioService:
             payload = decode_cursor(cursor, self.config.cursor_secret)
             if payload is None:
                 raise StudioError(400, "bad_cursor", "Invalid or tampered cursor")
-            pk = payload.get("pk")
-            if pk is not None:
-                op = "__gt" if after else "__lt"
-                qs = qs.filter(**{desc["pk"] + op: pk})
+            if payload.get("pk") is not None:
+                qs = qs.filter(keyset_condition(order, payload, desc["pk"], bool(after)))
 
         items = await qs.offset((page - 1) * limit if not cursor else 0).limit(limit)
         rows = await self._rows_with_display(items, desc, conn)
@@ -248,7 +289,11 @@ class StudioService:
             fk = getattr(obj, r["column"])
             # A `to_field` FK stores the target field's value, not its pk.
             target = r.get("related_pk") or rdesc["pk"]
-            one = None if fk is None else await rmodel.get_or_none(**{target: fk})
+            one = None
+            if fk is not None:
+                # Scope applies to the target model too: following a child's FK
+                # must not expose a parent row the caller cannot read directly.
+                one = await self._qs(rmodel, conn, "read").get_or_none(**{target: fk})
             items, total = ([one] if one else []), (1 if one else 0)
         else:
             qs = getattr(obj, rel).all() if r["type"] in ("m2m", "backward_fk") else rmodel.filter(**{r["via"]: obj.pk})
@@ -275,10 +320,18 @@ class StudioService:
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(cols)
+        def neutralise(cell: str) -> str:
+            # Spreadsheets treat =, +, - and @ as a formula even when the cell
+            # starts with whitespace or control characters (they trim before
+            # evaluating), so inspect the first *significant* character. Prefix
+            # the original cell with an apostrophe to keep the value intact.
+            stripped = cell.lstrip(" \t\r\n\v\f\x00")
+            return "'" + cell if stripped[:1] in ("=", "+", "-", "@") else cell
+
         for row in rows:
             cells = ["" if row[c] is None else (json.dumps(row[c]) if isinstance(row[c], (dict, list)) else str(row[c]))
                      for c in cols]
-            w.writerow(["'" + c if c[:1] in ("=", "+", "-", "@") else c for c in cells])
+            w.writerow([neutralise(c) for c in cells])
         return "text/csv; charset=utf-8", buf.getvalue().encode()
 
     def preview(self, key: str, filters: List[Dict[str, Any]], search: Optional[str],
